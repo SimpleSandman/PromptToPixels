@@ -1,0 +1,24 @@
+# PromptToPixels: instructions for Claude Code
+
+Personal portfolio project. It is not employer work. Keep employment details out of every file.
+
+## Commands
+
+- Build: `dotnet build`
+- Tests for every change: `dotnet test --filter "Category!=Benchmark"` (confirm this filter syntax once the test framework version is chosen)
+- Benchmarks and the measurement harness: only when the user asks, because they load and unload models on the real GPU
+
+## Working rules
+
+1. Work on a branch, never on main. Do not commit, push, or merge unless the user asks. The user reviews every diff in Visual Studio first.
+2. Small changes, one concern each. No reformatting churn or unrelated whitespace edits.
+3. Every deterministic behavior gets an xUnit test in the same change. Bug fixes start with a failing test.
+4. Comment everything you write: what it proves and why. Each test class gets a short "Interview angle" comment.
+5. After a change, run the `verify` skill and report the commands, the pass or fail summary, and any failures as text. Never say tests passed unless they ran in this session.
+6. Never read, create, or commit secrets (`.env` files, tokens, connection strings with passwords). Connection strings come from user secrets through `Name=ConnectionStrings:...`, which the user sets.
+7. Stay inside this repo. Ask before installing anything, deleting files, or touching LM Studio, ComfyUI, or Docker containers and volumes.
+8. The versioned SQL scripts are the schema source of truth. Never hand-edit scaffolded EF Core files; customize in partial classes and `OnModelCreatingPartial`.
+
+## Decisions
+
+Design decisions and specs come from the user. If a spec is missing or ambiguous, ask instead of guessing.
