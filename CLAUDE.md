@@ -1,4 +1,4 @@
-# PromptToPixels: instructions for Claude Code
+# PromptToPixels: Instructions for Claude Code
 
 Personal portfolio project. It is not employer work. Keep employment details out of every file.
 
@@ -22,3 +22,9 @@ Personal portfolio project. It is not employer work. Keep employment details out
 ## Decisions
 
 Design decisions and specs come from the user. If a spec is missing or ambiguous, ask instead of guessing.
+
+## Content scope (details in the project's content policy)
+
+- SFW only: the only rating in scope is Anima's `safe` tag (Gelbooru General). Never write prompts, workflow fixtures, test data, or sample text outside it. When in doubt, treat it as out of scope.
+- No artist tags anywhere. Rating tags are added by code, never by the LLM.
+- No model files (.safetensors, .gguf, .ckpt) in the repo or Docker images. Generated images stay in ComfyUI's output folder, not the repo.
