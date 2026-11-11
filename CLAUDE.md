@@ -2,10 +2,12 @@
 
 Personal portfolio project. It is not employer work. Keep employment details out of every file.
 
-## Commands
+## Toolchain and commands
 
+- .NET 10 (LTS). global.json pins the SDK to the 10.0 line and every project targets net10.0. Never retarget or use a newer SDK without asking.
+- Tests: xunit.v3 version 4.0.3 on Microsoft Testing Platform. Add it only with `dotnet add package xunit.v3 --version 4.0.3`. Test projects need <OutputType>Exe</OutputType>. Do not add xunit.runner.visualstudio or Microsoft.NET.Test.Sdk, which are for VSTest. If a build or test run seems to need them, stop and ask.
 - Build: `dotnet build`
-- Tests for every change: `dotnet test --filter "Category!=Benchmark"` (confirm this filter syntax once the test framework version is chosen)
+- Tests for every change: `dotnet test --filter-not-trait "Category=Benchmark"` (xUnit on MTP does not accept the VSTest `--filter` syntax)
 - Benchmarks and the measurement harness: only when the user asks, because they load and unload models on the real GPU
 
 ## Working rules

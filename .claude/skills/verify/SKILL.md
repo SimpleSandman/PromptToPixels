@@ -8,7 +8,7 @@ description: Build the solution and run the non-benchmark tests, then report the
 Run these from the repository root, in order, and stop at the first failure:
 
 1. `dotnet build --nologo`
-2. `dotnet test --nologo --filter "Category!=Benchmark"`
+2. `dotnet test --filter-not-trait "Category=Benchmark"`
 
 Report:
 
