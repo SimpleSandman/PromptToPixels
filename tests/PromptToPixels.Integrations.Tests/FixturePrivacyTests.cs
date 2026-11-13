@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 using Xunit;
 
-namespace PromptToPixels.Harness.Tests;
+namespace PromptToPixels.Integrations.Tests;
 
 /// <summary>
 /// Guards the fixture files against leaking a real Windows user profile path, such as the ones in ComfyUI's argv.

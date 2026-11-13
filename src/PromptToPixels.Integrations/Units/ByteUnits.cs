@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace PromptToPixels.Harness.Units;
+namespace PromptToPixels.Integrations.Units;
 
 /// <summary>
 /// Converts between bytes and gigabytes for the measurement harness.

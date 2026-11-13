@@ -1,6 +1,6 @@
-using PromptToPixels.Harness.Units;
+using PromptToPixels.Integrations.Units;
 
-namespace PromptToPixels.Harness.ComfyUi;
+namespace PromptToPixels.Integrations.ComfyUi;
 
 /// <summary>
 /// One GPU device as ComfyUI's GET /system_stats reports it.

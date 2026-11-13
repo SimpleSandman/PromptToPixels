@@ -1,8 +1,8 @@
-using PromptToPixels.Harness.Gpu;
+using PromptToPixels.Integrations.Gpu;
 
 using Xunit;
 
-namespace PromptToPixels.Harness.Tests.Gpu;
+namespace PromptToPixels.Integrations.Tests.Gpu;
 
 /// <summary>
 /// Tests parsing of Windows "GPU Adapter Memory" counter instance names and per-LUID summing,

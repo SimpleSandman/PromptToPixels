@@ -5,7 +5,7 @@ namespace PromptToPixels.Harness.Measurements;
 /// </summary>
 /// <remarks>
 /// Memory values are whole bytes. They are stored as bytes, not GB, so threshold checks stay exact.
-/// They are converted to GB only for display (see <see cref="Units.ByteUnits"/>).
+/// They are converted to GB only for display (see <see cref="Integrations.Units.ByteUnits"/>).
 /// </remarks>
 /// <param name="RunId">Identifies the harness run, so rows from several runs can share one file.</param>
 /// <param name="Iteration">Which repetition of the step sequence produced this row.</param>

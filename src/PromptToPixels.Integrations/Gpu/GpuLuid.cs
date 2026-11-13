@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace PromptToPixels.Harness.Gpu;
+namespace PromptToPixels.Integrations.Gpu;
 
 /// <summary>
 /// A Windows adapter LUID (locally unique identifier), as found in GPU performance counter instance names.

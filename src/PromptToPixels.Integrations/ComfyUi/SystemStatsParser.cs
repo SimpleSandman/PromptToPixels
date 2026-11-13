@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace PromptToPixels.Harness.ComfyUi;
+namespace PromptToPixels.Integrations.ComfyUi;
 
 /// <summary>
 /// Parses the JSON body of ComfyUI's GET /system_stats into <see cref="SystemStats"/>.

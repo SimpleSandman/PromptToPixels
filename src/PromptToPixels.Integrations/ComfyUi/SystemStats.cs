@@ -1,4 +1,4 @@
-namespace PromptToPixels.Harness.ComfyUi;
+namespace PromptToPixels.Integrations.ComfyUi;
 
 /// <summary>
 /// The parts of ComfyUI's GET /system_stats response the harness uses: versions for the run metadata,

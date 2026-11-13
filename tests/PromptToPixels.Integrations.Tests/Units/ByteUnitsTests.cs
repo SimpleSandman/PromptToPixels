@@ -1,10 +1,10 @@
 using System.Globalization;
 
-using PromptToPixels.Harness.Units;
+using PromptToPixels.Integrations.Units;
 
 using Xunit;
 
-namespace PromptToPixels.Harness.Tests.Units;
+namespace PromptToPixels.Integrations.Tests.Units;
 
 /// <summary>
 /// Tests ByteUnits, the one place where GB and bytes are converted. Every threshold and CSV

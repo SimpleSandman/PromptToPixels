@@ -1,5 +1,5 @@
 using PromptToPixels.Harness.Thresholds;
-using PromptToPixels.Harness.Units;
+using PromptToPixels.Integrations.Units;
 
 using Xunit;
 

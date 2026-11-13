@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Integrations owns ByteUnits; Measurements and Thresholds use it. Integrations never references back. -->
+    <ProjectReference Include="..\PromptToPixels.Integrations\PromptToPixels.Integrations.csproj" />
+  </ItemGroup>
+
 </Project>

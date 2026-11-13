@@ -1,4 +1,4 @@
-using PromptToPixels.Harness.Units;
+using PromptToPixels.Integrations.Units;
 
 namespace PromptToPixels.Harness.Thresholds;
 

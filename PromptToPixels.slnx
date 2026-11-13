@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PromptToPixels.Harness/PromptToPixels.Harness.csproj" />
+    <Project Path="src/PromptToPixels.Integrations/PromptToPixels.Integrations.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PromptToPixels.Harness.Tests/PromptToPixels.Harness.Tests.csproj" />
+    <Project Path="tests/PromptToPixels.Integrations.Tests/PromptToPixels.Integrations.Tests.csproj" />
   </Folder>
 </Solution>

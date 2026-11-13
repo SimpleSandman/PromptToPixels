@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
 
-using PromptToPixels.Harness.ComfyUi;
+using PromptToPixels.Integrations.ComfyUi;
 
 using Xunit;
 
-namespace PromptToPixels.Harness.Tests.ComfyUi;
+namespace PromptToPixels.Integrations.Tests.ComfyUi;
 
 /// <summary>
 /// Tests SystemStatsParser against two sanitized real ComfyUI /system_stats responses (a trimmed sample and

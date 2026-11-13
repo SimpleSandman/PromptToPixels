@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace PromptToPixels.Harness.Gpu;
+namespace PromptToPixels.Integrations.Gpu;
 
 /// <summary>
 /// A parsed instance name from the Windows "GPU Adapter Memory" performance counters,
