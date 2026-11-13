@@ -1,0 +1,1 @@
+{"system":{"os":"win32","ram_total":33993306112,"ram_free":18120884224,"comfyui_version":"0.44.2","python_version":"3.13.12","pytorch_version":"2.12.0+rocm7.14.0","embedded_python":false},"devices":[{"name":"cuda:0 AMD Radeon RX 9070 XT : native","type":"cuda","index":0,"vram_total":17095983104,"vram_free":16920805376,"torch_vram_total":2097152,"torch_vram_free":2097152}]}
