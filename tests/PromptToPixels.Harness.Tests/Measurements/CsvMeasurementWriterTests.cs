@@ -13,7 +13,7 @@ namespace PromptToPixels.Harness.Tests.Measurements;
 /// </summary>
 /// <remarks>
 /// Interview angle: CSV looks trivial until a German locale writes "5,500" into a comma-separated file,
-/// a note contains a newline, or a BOM turns the first column name into "﻿run_id". Each test here
+/// a note contains a newline, or a BOM turns the first column name into U+FEFF + "run_id". Each test here
 /// pins down one of those classic failures, mostly by comparing exact strings or bytes rather than "looks right".
 /// </remarks>
 public class CsvMeasurementWriterTests
@@ -180,5 +180,78 @@ public class CsvMeasurementWriterTests
         CsvMeasurementWriter.Write(stream, [SampleRow()]);
 
         Assert.True(stream.CanWrite);
+    }
+
+    // Proves a null stream is rejected with an ArgumentNullException naming "stream". The cast picks the Stream overload.
+    [Fact]
+    public void Write_NullStream_ThrowsArgumentNull()
+    {
+        Assert.Throws<ArgumentNullException>("stream", () => CsvMeasurementWriter.Write((Stream)null!, [SampleRow()]));
+    }
+
+    // Proves a null writer is rejected with an ArgumentNullException naming "writer". The cast picks the TextWriter overload.
+    [Fact]
+    public void Write_NullWriter_ThrowsArgumentNull()
+    {
+        Assert.Throws<ArgumentNullException>("writer", () => CsvMeasurementWriter.Write((TextWriter)null!, [SampleRow()]));
+    }
+
+    // Proves null rows are rejected before anything is written to the stream: no header and no bytes at all.
+    // A file holding only a header would look like a run that recorded nothing.
+    [Fact]
+    public void Write_ToStreamNullRows_ThrowsBeforeWriting()
+    {
+        using MemoryStream stream = new();
+
+        Assert.Throws<ArgumentNullException>("rows", () => CsvMeasurementWriter.Write(stream, null!));
+        Assert.Equal(0, stream.Length);
+    }
+
+    // Proves the TextWriter overload also checks rows before it writes the header.
+    [Fact]
+    public void Write_ToWriterNullRows_ThrowsBeforeWriting()
+    {
+        using StringWriter writer = new(CultureInfo.InvariantCulture);
+
+        Assert.Throws<ArgumentNullException>("rows", () => CsvMeasurementWriter.Write(writer, null!));
+        Assert.Equal(string.Empty, writer.ToString());
+    }
+
+    // Proves FormatRow rejects a null row with an ArgumentNullException naming "row", not a NullReferenceException.
+    [Fact]
+    public void FormatRow_NullRow_ThrowsArgumentNull()
+    {
+        Assert.Throws<ArgumentNullException>("row", () => CsvMeasurementWriter.FormatRow(null!));
+    }
+
+    // Proves elapsed_ms rounds to the nearest 0.001 ms (1 microsecond, which is 10 ticks) instead of truncating:
+    // 4 ticks (0.0004 ms) prints 0 and 6 ticks (0.0006 ms) prints 0.001. The cases sit just below and just above a
+    // tie on purpose. How an exact tie in a double rounds is a runtime formatting detail the harness does not
+    // depend on, so no test pins it.
+    [Theory]
+    [InlineData(4L, "0")]
+    [InlineData(6L, "0.001")]
+    [InlineData(12_345_674L, "1234.567")]
+    [InlineData(12_345_676L, "1234.568")]
+    public void FormatRow_SubMillisecondElapsed_RoundsToNearestMicrosecond(long ticks, string expectedField)
+    {
+        string line = CsvMeasurementWriter.FormatRow(SampleRow() with { Elapsed = TimeSpan.FromTicks(ticks) });
+
+        Assert.Equal($"run-001,3,after_free,2026-11-11T21:55:30.123Z,5.500,0.500,16.000,4.000,{expectedField},ok", line);
+    }
+
+    // Proves the timestamp is truncated to the millisecond, never rounded up. 9999 ticks (0.9999 ms) past .123 still
+    // prints .123, and the last instant of a day stays on that day. Rounding could move a row into the next second,
+    // minute, or day.
+    [Theory]
+    [InlineData(21, 55, 30, 123, "2026-11-11T21:55:30.123Z")]
+    [InlineData(23, 59, 59, 999, "2026-11-11T23:59:59.999Z")]
+    public void FormatRow_SubMillisecondTimestamp_TruncatesToMillisecond(int hour, int minute, int second, int millisecond, string expectedField)
+    {
+        DateTimeOffset timestamp = new DateTimeOffset(2026, 11, 11, hour, minute, second, millisecond, TimeSpan.Zero).AddTicks(9_999);
+
+        string line = CsvMeasurementWriter.FormatRow(SampleRow() with { TimestampUtc = timestamp });
+
+        Assert.Equal($"run-001,3,after_free,{expectedField},5.500,0.500,16.000,4.000,1234.5,ok", line);
     }
 }

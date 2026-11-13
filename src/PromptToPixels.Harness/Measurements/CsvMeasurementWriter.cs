@@ -15,7 +15,9 @@ namespace PromptToPixels.Harness.Measurements;
 /// which would split a column in two.</item>
 /// <item>Quoting follows RFC 4180. A field is quoted only if it contains a comma, double quote, CR, or LF,
 /// and inner quotes are doubled. Every line ends with CRLF.</item>
-/// <item>Stream output is UTF-8 without a BOM, so the first header column reads "run_id" and not "﻿run_id".</item>
+/// <item>Stream output is UTF-8 without a BOM, so the first header column reads "run_id", not U+FEFF + "run_id".
+/// Without a BOM, plain ASCII opens the same everywhere, but non-ASCII text may be misread by a spreadsheet app
+/// that opens the file directly. Notes are ASCII in practice.</item>
 /// </list>
 /// The writer does no file I/O. The caller owns the stream or writer.
 /// </remarks>

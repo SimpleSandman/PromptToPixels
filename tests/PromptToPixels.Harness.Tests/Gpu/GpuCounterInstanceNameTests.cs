@@ -54,6 +54,18 @@ public class GpuCounterInstanceNameTests
         Assert.Equal(expected, GpuCounterInstanceName.Parse(instanceName).Luid.ToString());
     }
 
+    // Proves a non-zero high group is read into High, not dropped or swapped with Low, and is formatted back in full.
+    // Every real name above has a zero high group, so a bug that ignored or swapped it would pass all of them. This
+    // synthetic name has different values in the two groups, and its high group uses all 32 bits (the top bit is set).
+    [Fact]
+    public void Parse_NonZeroHighGroup_KeepsAllBitsAndFormatsBack()
+    {
+        GpuLuid luid = GpuCounterInstanceName.Parse("luid_0x8000abcd_0x00017eb1_phys_0").Luid;
+
+        Assert.Equal(new GpuLuid(0x8000abcdu, 0x00017eb1u), luid);
+        Assert.Equal("0x8000abcd_0x00017eb1", luid.ToString());
+    }
+
     // Proves a multi-digit phys index parses. The format puts no limit on the number of digits.
     [Fact]
     public void Parse_MultiDigitPhys()

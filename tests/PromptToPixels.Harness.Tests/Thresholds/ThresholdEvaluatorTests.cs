@@ -291,4 +291,19 @@ public class ThresholdEvaluatorTests
 
         Assert.Equal(ThresholdRule.LlmLoadTime, violation.Rule);
     }
+
+    // Proves null readings are an ArgumentNullException naming "readings". This is not the same as an empty run:
+    // new HarnessReadings() is a real run with nothing measured and gets NotMeasured violations, while null is a caller bug.
+    [Fact]
+    public void NullReadings_ThrowsArgumentNull()
+    {
+        Assert.Throws<ArgumentNullException>("readings", () => ThresholdEvaluator.Evaluate(null!, HarnessThresholds.Default));
+    }
+
+    // Proves null thresholds are an ArgumentNullException naming "thresholds", rather than falling back to the defaults.
+    [Fact]
+    public void NullThresholds_ThrowsArgumentNull()
+    {
+        Assert.Throws<ArgumentNullException>("thresholds", () => ThresholdEvaluator.Evaluate(AllGood, null!));
+    }
 }

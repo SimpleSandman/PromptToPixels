@@ -1,8 +1,8 @@
 # PromptToPixels.Harness
 
-A class library with the deterministic parts of the GPU measurement harness. The harness measures
-GPU memory and timing when an LLM and ComfyUI image generation share one GPU. Today nothing calls
-this library except its tests in
+A class library of building blocks for a harness that will measure GPU memory and timing when an
+LLM and ComfyUI image generation share one GPU. Nothing measures anything yet: the library parses,
+formats, and checks values that later code will collect. Today nothing calls it except its tests in
 [PromptToPixels.Harness.Tests](../../tests/PromptToPixels.Harness.Tests/README.md).
 
 ## Status
@@ -11,7 +11,7 @@ this library except its tests in
   it can't use throws `FormatException` naming the bad field.
 - Parses Windows "GPU Adapter Memory" counter instance names strictly, and sums counter readings
   per adapter.
-- Writes measurement rows as CSV that reads the same on any machine.
+- Writes measurement rows as CSV with the same numbers, quoting, and line endings on any machine.
 - Checks one run's readings against six pass/fail rules and lists every failure.
 - Converts between bytes and binary GB.
 - Does no I/O of its own: no HTTP, no counter reads, no file writes.
@@ -43,7 +43,8 @@ appear as several `phys_N` instances, so `SumByLuid` adds readings per LUID.
 VRAM, shared GPU memory, system RAM, free-text notes, and two optional values (ComfyUI's free VRAM
 and the step's elapsed time). `CsvMeasurementWriter` writes a fixed header and one line per row,
 either to a `Stream` (UTF-8 without a BOM, left open) or to a `TextWriter`. The caller owns the
-file. A null optional value becomes an empty field.
+file. A null optional value becomes an empty field. `elapsed_ms` is rounded to the nearest
+microsecond, and the timestamp is truncated to the millisecond, never rounded up.
 
 **Thresholds.** `ThresholdEvaluator.Evaluate` checks a `HarnessReadings` against a
 `HarnessThresholds` and returns every violation in `ThresholdRule` order. An empty list means the
@@ -78,7 +79,7 @@ The defaults in `HarnessThresholds.Default`:
 | Every rule is checked, and missing readings fail | One run shows all its problems at once, and a run that crashed can't pass by accident. | A run that stops early produces a long list of `NotMeasured` violations. |
 | One-sided eject rule | Only memory still held above the baseline is a problem. | An eject reading far below the baseline is never flagged. |
 | `HarnessReadings` is separate from `MeasurementRow` | The rules don't depend on step names. | Rows have to be mapped onto readings, and that mapping doesn't exist yet. |
-| CSV uses the invariant culture, RFC 4180 quoting, CRLF, and UTF-8 without a BOM | The file opens the same in Excel, pandas, or a diff on any machine. A de-DE machine still writes `5.500`, not `5,500`. | Without a BOM, some spreadsheet apps may guess the wrong encoding for non-ASCII notes. |
+| CSV uses the invariant culture, RFC 4180 quoting, CRLF, and UTF-8 without a BOM | Numbers and lines read the same on any machine. A de-DE machine still writes `5.500`, not `5,500`. Without a BOM, the first column name is plain `run_id`, and plain ASCII opens the same everywhere. | Non-ASCII text may be misread by a spreadsheet app that opens the file directly. Notes are ASCII in practice. |
 | Thresholds are an init-only record with a `Default` | A run can override one limit with `with` and keep the rest. | The defaults live in code. There is no config file, so changing one means a rebuild. |
 
 ## Dependencies
@@ -112,4 +113,5 @@ Nothing in this list exists today.
 - Choosing which adapter (LUID) to read, at run time from live data.
 - Mapping `MeasurementRow`s onto `HarnessReadings`.
 - Writing `RunMetadata` next to the CSV. Today it is only a record.
+- Loading and ejecting the LLM through LM Studio's CLI.
 - A runner. Nothing here starts ComfyUI or an LLM runtime, loads or ejects models, or times a step.
