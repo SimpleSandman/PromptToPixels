@@ -11,6 +11,9 @@ which this project references. Today nothing calls it except its tests in
 
 - Writes measurement rows as CSV with the same numbers, quoting, and line endings on any machine.
 - Checks one run's readings against six pass/fail rules and lists every failure.
+- Rejects negative readings. `MeasurementRow` and `HarnessReadings` throw
+  `ArgumentOutOfRangeException` for a negative byte count, duration, or iteration, naming the
+  property. Null still means "not measured".
 - Does no I/O of its own: it writes no files.
 
 ## What is in here
@@ -19,6 +22,9 @@ which this project references. Today nothing calls it except its tests in
 |---|---|---|
 | `Measurements/` | One memory sample per step, CSV output, and the run metadata record | [MeasurementRow](Measurements/MeasurementRow.cs), [CsvMeasurementWriter](Measurements/CsvMeasurementWriter.cs), [RunMetadata](Measurements/RunMetadata.cs) |
 | `Thresholds/` | Pass/fail rules for one run | [ThresholdEvaluator](Thresholds/ThresholdEvaluator.cs), [HarnessReadings](Thresholds/HarnessReadings.cs), [HarnessThresholds](Thresholds/HarnessThresholds.cs), [ThresholdRule](Thresholds/ThresholdRule.cs), [ThresholdViolation](Thresholds/ThresholdViolation.cs) |
+
+[NonNegative.cs](NonNegative.cs) sits at the project root, outside both folders. It is the internal
+check that both `MeasurementRow` and `HarnessReadings` call to reject negative readings.
 
 ## How it works
 
@@ -36,6 +42,14 @@ and the step's elapsed time). `CsvMeasurementWriter` writes a fixed header and o
 either to a `Stream` (UTF-8 without a BOM, left open) or to a `TextWriter`. The caller owns the
 file. A null optional value becomes an empty field. `elapsed_ms` is rounded to the nearest
 microsecond, and the timestamp is truncated to the millisecond, never rounded up.
+
+**Valid readings.** A reading that is present is never negative. `MeasurementRow` checks its
+iteration, byte counts, and elapsed time, and `HarnessReadings` checks all seven readings. A
+negative value throws `ArgumentOutOfRangeException` naming the property, whether the record comes
+from a constructor, an object initializer, or `with`. `MeasurementRow` is a positional record, so
+each checked property has two checks. Its initializer covers the constructor, because an
+initializer writes the backing field directly. Its init accessor covers `with`, which never runs
+the initializer.
 
 **Thresholds.** `ThresholdEvaluator.Evaluate` checks a `HarnessReadings` against a
 `HarnessThresholds` and returns every violation in `ThresholdRule` order. An empty list means the
@@ -68,6 +82,7 @@ The defaults in `HarnessThresholds.Default`:
 | `HarnessReadings` is separate from `MeasurementRow` | The rules don't depend on step names. | Rows have to be mapped onto readings, and that mapping doesn't exist yet. |
 | CSV uses the invariant culture, RFC 4180 quoting, CRLF, and UTF-8 without a BOM | Numbers and lines read the same on any machine. A de-DE machine still writes `5.500`, not `5,500`. Without a BOM, the first column name is plain `run_id`, and plain ASCII opens the same everywhere. | Non-ASCII text may be misread by a spreadsheet app that opens the file directly. Notes are ASCII in practice. |
 | Thresholds are an init-only record with a `Default` | A run can override one limit with `with` and keep the rest. | The defaults live in code. There is no config file, so changing one means a rebuild. |
+| Negative readings are rejected in the records, not in `ThresholdEvaluator` | A negative reading is a measuring bug, not a failed rule, so it fails where it is created, naming the property. The evaluator computes negative differences on purpose (shared memory that shrank, an eject below the baseline), so a sign check there would mix input validation into the rules. | A negative reading throws instead of showing up in the violation list next to the other problems. The explicit properties on `MeasurementRow` also move its six checked fields to the end of `ToString()`, which nothing depends on. |
 
 ## Dependencies
 
