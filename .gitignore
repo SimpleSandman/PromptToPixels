@@ -63,7 +63,6 @@ BenchmarkDotNet.Artifacts/
 # .NET
 project.lock.json
 project.fragment.lock.json
-artifacts/
 
 # Tye
 .tye/
@@ -484,3 +483,11 @@ $RECYCLE.BIN/
 # Claude Code personal files (not shared)
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Build and run output, anchored to the repo root so a source folder named Artifacts is never ignored
+/artifacts/
+
+# Model weights never go in the repo (content scope in CLAUDE.md)
+*.safetensors
+*.gguf
+*.ckpt
