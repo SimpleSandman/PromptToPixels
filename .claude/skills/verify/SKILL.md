@@ -9,12 +9,14 @@ Run these from the repository root, in order, and stop at the first failure:
 
 1. `dotnet build --nologo`
 2. `dotnet test --filter-not-trait "Category=Benchmark"`
+3. `powershell -NoProfile -File scripts/check-readmes.ps1` (fails if any project folder, meaning any folder with a .csproj, has no README.md; exit code 1 lists those folders, and exit code 2 means the check could not run)
 
 Report:
 
 - each command exactly as it was run
 - pass or fail, with the test counts (passed, failed, skipped)
 - for each failure: the test name and its first error message, as text
+- the README check output: every project folder it lists as missing a README.md, or the folder count when none are missing
 
 Rules:
 
