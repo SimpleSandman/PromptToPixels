@@ -18,7 +18,7 @@ Personal portfolio project. It is not employer work. Keep employment details out
 4. Comment everything you write: what it proves and why. Each test class gets a short "Interview angle" comment.
 5. After a change, run the `verify` skill and report the commands, the pass or fail summary, and any failures as text. Never say tests passed unless they ran in this session.
 6. Never read, create, or commit secrets (`.env` files, tokens, connection strings with passwords). Connection strings come from user secrets through `Name=ConnectionStrings:...`, which the user sets.
-7. Stay inside this repo. Ask before installing anything, deleting files, or touching LM Studio, ComfyUI, or Docker containers and volumes.
+7. Stay inside this repo. The one exception is your session scratchpad, for throwaway checks only: say in your report what you put there, and never move anything from it into the repo without asking. Ask before installing anything, deleting files, or touching LM Studio, ComfyUI, or Docker containers and volumes.
 8. The versioned SQL scripts are the schema source of truth. Never hand-edit scaffolded EF Core files; customize in partial classes and `OnModelCreatingPartial`.
 9. Every project folder (any folder with a .csproj) has a README.md written with the `project-readme` skill. Update it in the same change whenever the project's behavior, structure, or dependencies change.
 
