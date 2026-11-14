@@ -177,6 +177,31 @@ public class SystemStatsParserTests
         Assert.Equal(long.MaxValue, Assert.Single(stats.Devices).VramTotalBytes);
     }
 
+    // Proves a negative byte count is rejected and the message names the field. No amount of memory is below zero, so
+    // -1 can only be a broken response. The whole message is compared, not just the path, because the "missing or not a
+    // whole number" message names the path too; matching it exactly shows the throw comes from the negative check.
+    [Theory]
+    [InlineData("""[{"name":"gpu","vram_total":-1,"vram_free":1}]""", "devices[0].vram_total")]
+    [InlineData("""[{"name":"gpu","vram_total":2,"vram_free":-1}]""", "devices[0].vram_free")]
+    public void Parse_NegativeByteCount_NamesTheField(string devicesJson, string expectedPath)
+    {
+        FormatException ex = Assert.Throws<FormatException>(() => SystemStatsParser.Parse(WithDevices(devicesJson)));
+
+        Assert.Equal($"ComfyUI /system_stats field \"{expectedPath}\" is a negative number of bytes.", ex.Message);
+    }
+
+    // Proves 0 bytes is accepted for both fields and stored as 0, so the negative check sits exactly at zero.
+    // The -1 rows in Parse_NegativeByteCount_NamesTheField are the other side of it.
+    [Fact]
+    public void Parse_ZeroByteCounts_Succeeds()
+    {
+        SystemStats stats = SystemStatsParser.Parse(WithDevices("""[{"name":"gpu","vram_total":0,"vram_free":0}]"""));
+
+        GpuDevice device = Assert.Single(stats.Devices);
+        Assert.Equal(0L, device.VramTotalBytes);
+        Assert.Equal(0L, device.VramFreeBytes);
+    }
+
     // Proves a null argument is an ArgumentNullException naming "json", not a FormatException. Null is a caller bug,
     // while a FormatException means ComfyUI sent something the harness can't use.
     [Fact]

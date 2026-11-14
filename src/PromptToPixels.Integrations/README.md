@@ -33,8 +33,9 @@ there.
 
 **ComfyUI.** `SystemStatsParser.Parse` takes the response body as a string. It returns the ComfyUI
 version, the PyTorch version with its ROCm or CUDA suffix, and at least one device with total and
-free VRAM in bytes. Fields it doesn't use are ignored. `GpuDevice` also shows its VRAM in GB, for
-display only.
+free VRAM in bytes. A negative `vram_total` or `vram_free` is rejected with the field named, and 0
+is allowed. Fields it doesn't use are ignored. `GpuDevice` also shows its VRAM in GB, for display
+only.
 
 **GPU counters.** `GpuCounterInstanceName` parses names such as
 `luid_0x00000000_0x00017eb1_phys_0` into an adapter LUID and a physical index. One adapter can
@@ -52,6 +53,7 @@ nothing here names a Harness type.
 | Binary GB (1024^3) | The limits were read from Task Manager, which labels binary units "GB". Decimal GB would put every limit about 7% off. | Anyone used to decimal GB (10^9) has to know these numbers are binary. |
 | Parsers take strings, not HTTP responses or counter objects | They can be tested against a saved fixture, with no ComfyUI or GPU. | HTTP calls and counter reads must live somewhere else, and they don't exist yet. |
 | `/system_stats` parsing is strict on what it needs and ignores the rest | A run with no GPU device or no version info would be meaningless, so it fails at the start with the field named. Extra fields in newer ComfyUI versions don't break it. | A response missing any required field is rejected outright, even if the rest could be used. |
+| Negative VRAM is rejected in the parser, not in `GpuDevice` | The parser already rejects everything else it can't use, naming the JSON path, so a negative byte count fails the same way. `GpuDevice` stays a plain record. | A `GpuDevice` built directly in code, not parsed, can still hold a negative value. |
 | Strict instance-name pattern | `[0-9]` instead of `\d`, `\z` instead of `$`, and exactly 8 hex digits per group, so GPU Engine names and other lookalikes can't be miscounted as adapter memory. | If Windows ever changes the format, every name is rejected until the pattern is updated. |
 | `SumByLuid` throws on a bad name | Silently dropping a counter would under-report VRAM and could make a failing run pass. | One unexpected instance name stops the whole sum. |
 | No LUID is hard-coded | A LUID changes across reboots and driver resets. | The adapter has to be picked at run time from live data, and that code doesn't exist yet. |
