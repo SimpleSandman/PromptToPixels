@@ -1,10 +1,13 @@
 # PromptToPixels.Integrations.Tests
 
 Unit tests for [PromptToPixels.Integrations](../../src/PromptToPixels.Integrations/README.md). Every
-test is deterministic. All run in process except two in `SystemProcessRunnerTests`, which start the
-real `dotnet` executable. No test starts `lms`. None needs a GPU, ComfyUI, LM Studio, or a network:
-the ComfyUI client is tested through a fake `HttpMessageHandler`, and the LM Studio controller
-through a fake process runner. The two `dotnet` tests set `DOTNET_CLI_TELEMETRY_OPTOUT` to `1` in
+test is deterministic except two live tests, which read the real machine and assert by contract,
+never exact values: `WindowsGpuCounterSourceTests` reads the "GPU Adapter Memory" counters, and
+`WindowsSystemMemoryReaderTests` calls `GlobalMemoryStatusEx`. Both only read; they run only on
+Windows. All tests run in process except two in `SystemProcessRunnerTests`, which start the real
+`dotnet` executable. No test starts `lms`. None needs ComfyUI, LM Studio, or a network: the ComfyUI
+client is tested through a fake `HttpMessageHandler`, the LM Studio controller through a fake
+process runner, and the GPU memory reader through a fake counter source. The two `dotnet` tests set `DOTNET_CLI_TELEMETRY_OPTOUT` to `1` in
 the test process before the call and restore the previous value in a `finally` block. The child
 inherits it, so the .NET CLI sends no telemetry and the tests stay off the network. The only files
 tests read are the fixtures in `Fixtures/` and the committed workflow graph, which the build copies
@@ -23,6 +26,14 @@ filter uses `--filter-not-trait`. The `Benchmark` category is for tests that loa
 on the real GPU. They run only when the user asks. No test in this project has that trait yet, so
 today the filter excludes nothing.
 
+Six tests depend on the operating system, and xUnit reports each one that cannot apply as skipped,
+with its reason. `GpuCounterSourcesTests` and `SystemMemoryReadersTests` each have one test that
+runs only on Windows and one that runs only off Windows, because each factory returns a Windows
+reader on Windows and throws everywhere else. The two live tests run only on Windows, because the
+counters and `GlobalMemoryStatusEx` exist only there. So a Windows run reports 2 skipped tests, the
+two off-Windows ones, and a run on any other operating system skips the four Windows-only tests.
+The live GPU test also skips itself on a Windows machine without the "GPU Adapter Memory" category.
+
 ## What is covered
 
 | Test class | Covers | Notable cases |
@@ -33,10 +44,17 @@ today the filter excludes nothing.
 | [ComfyUiClientTests](ComfyUi/ComfyUiClientTests.cs) | `ComfyUiClient` and its two exceptions | The method, URI, and body of every request are checked, with bodies compared as JSON. 2^64 - 1 in a workflow is sent digit for digit. HTTP 400 becomes `ComfyUiPromptRejectedException` with the parsed fixture, every 500 becomes an `HttpRequestException` with the status code, and `/free` accepts 204. A workflow that is not an object, not JSON, or null, an empty prompt id, and a null `HttpClient` each fail before any request. The history id is escaped (`a b/c` becomes `a%20b%2Fc`). Polling returns after pending, pending, completed (three requests). An unsuccessful entry throws after one request. No entry within 30 ms throws `TimeoutException` with the exact message. A cancelled token sends nothing, and zero durations are rejected. |
 | [WorkflowPolicyTests](ComfyUi/WorkflowPolicyTests.cs) | The committed `text-to-image.json`, read from the build output | The seed node, both prompt encoders, and the image saver exist with their class types. The seed is a non-negative whole number that fits in 64 bits. The positive prompt has the `safe` tag and none of `sensitive`, `nsfw`, and `explicit`. The negative prompt has all three and not `safe`. Tags are the comma-separated parts of the prompt text, trimmed, compared exactly. |
 | [GpuCounterInstanceNameTests](Gpu/GpuCounterInstanceNameTests.cs) | `GpuCounterInstanceName` (`Parse`, `TryParse`, `SumByLuid`) and `GpuLuid.ToString` | Real captured names. Uppercase hex. A synthetic non-zero high group with the top bit set (`0x8000abcd`) is read into `High` and formats back. Near-miss names such as a GPU Engine counter name, a trailing newline, a leading space, an Arabic-Indic digit, 7 hex digits, and a negative index. A phys index past `int.MaxValue` is a `FormatException`, not an `OverflowException`, and `int.MaxValue` itself parses. Sums add the `phys` instances of one LUID and keep adapters apart. A bad name makes the sum throw. |
+| [GpuAdapterSelectorTests](Gpu/GpuAdapterSelectorTests.cs) | `GpuAdapterSelector` | The captured snapshot gives the GPU with its own shared bytes, ignoring the other adapter's 8192. `phys_0` in upper-case hex and `phys_1` in lower-case hex add up for both counters. An adapter at exactly the floor does not qualify and one byte above does. A 100 MiB second adapter beside the GPU is not counted. No adapter above the floor, an empty dedicated list (`none`), and two above the floor each throw, with the whole message compared. The two-adapter input is in descending order with a synthetic high group of 1, so the message shows adapters are ordered by `High` and then `Low`. A missing shared value throws instead of reading as zero. A negative dedicated or shared value names the counter and the instance. A malformed name in either list is a `FormatException`. A null snapshot, a null list (named `snapshot.DedicatedUsage` or `snapshot.SharedUsage`), and a negative floor fail. A floor of 0 chooses a 1-byte adapter and returns its shared value of 0. |
+| [GpuMemoryReaderTests](Gpu/GpuMemoryReaderTests.cs) | `GpuMemoryReader` | `DefaultMinimumDedicatedBytes` is 256 * 1024 * 1024. One `Read` returns the selection and reads the source once. With no floor given, an adapter at exactly 268435456 bytes throws. A floor of 1000 chooses an adapter at 1001 bytes. Two reads ask the source twice and return both readings, so nothing is cached. A null source and a negative floor fail at construction. |
+| [GpuCounterSourcesTests](Gpu/GpuCounterSourcesTests.cs) | `GpuCounterSources.CreateForCurrentPlatform` | On Windows it returns a `WindowsGpuCounterSource`. Off Windows it throws `PlatformNotSupportedException` with the exact message. Each test is skipped on the other kind of operating system. |
+| [WindowsGpuCounterSourceTests](Gpu/WindowsGpuCounterSourceTests.cs) | `WindowsGpuCounterSource`, live, Windows only | Reads the real counters and checks the contract the selector relies on: at least one dedicated entry, every instance name in both lists parses, no value is negative, and both lists hold the same instance names. Skipped off Windows, and skips itself when the counter category does not exist. |
 | [LmsPsParserTests](LmStudio/LmsPsParserTests.cs) | `LmsPsParser` | The empty fixture is an empty list. The loaded fixture reads as one model with its exact identifier, key, status, context length, and size, while its twenty unread fields are ignored. Two hand-written entries in reverse alphabetical order keep their order. Twelve malformed shapes each fail with the exact message and path, including a root object, a non-object element at `[1]`, a fractional or negative `contextLength`, and a quoted `sizeBytes`. `not json` and an empty string become a `FormatException` with the `JsonException` inside. A null argument is an `ArgumentNullException`. |
 | [LmStudioControllerTests](LmStudio/LmStudioControllerTests.cs) | `LmStudioController` and `LmStudioOptions` | Each option rule fails with `ParamName` `options.<Property>`: six bad keys (including `--yes` and a trailing newline, which shows the `\z` anchor), seven bad GPU values (including `MAX`, `1.5`, and `0,5`), a context length of 0 or -1, zero timeouts, and an empty command. Valid keys and GPU values build a controller that runs nothing. Executables, argument lists, and timeouts are checked exactly, against the literal defaults, and one test sets all five settings to custom values. A load never sends `-y` or `--yes`, lists only after it exits, and returns the load's duration. A failed or timed-out load runs no listing. Exit code 0 is not ready when nothing is listed, another model is listed, the key is listed in upper case, or only the `modelKey` field matches. A listing that exits 0 with cut-off JSON throws `FormatException`. Unload runs only when something is listed and checks the listing afterwards. de-DE still sends `8192`. |
 | [LmStudioCommandExceptionTests](LmStudio/LmStudioCommandExceptionTests.cs) | `LmStudioCommandException` | The whole five-line message is compared. Trailing newlines are trimmed and empty output shows as `(empty)`. Color, cursor, and erase-line sequences are removed. Output longer than 300 characters is cut to 300, after escape sequences are removed, not before. A timed-out result says "The command timed out." and has no exit code line. A result with no exit code that did not time out shows `Exit code: none`. |
 | [SystemProcessRunnerTests](Processes/SystemProcessRunnerTests.cs) | `SystemProcessRunner` | `dotnet --version` exits 0 with a version on standard output. An unknown `dotnet` command exits non-zero without an exception. A missing executable throws `Win32Exception`. A zero timeout, a `TimeSpan.MaxValue` timeout (too long for the timer, rejected with `ArgumentOutOfRangeException`), a null file name, null arguments, and a cancelled token throw before anything starts: these tests name a missing executable, so an attempted start would have thrown `Win32Exception` instead. |
+| [SystemMemoryReadingTests](SystemMemory/SystemMemoryReadingTests.cs) | `SystemMemoryReading` | The captured values give used 16188608512. Available equal to total gives used 0, and available 0 gives used equal to total. A total of 0 or -1 names `totalBytes`. Available of -1 or one byte above total names `availableBytes`. Equal numbers make equal readings with equal hash codes. Reflection shows no property has a set or `init` accessor, so a `with` expression cannot skip the checks. |
+| [SystemMemoryReadersTests](SystemMemory/SystemMemoryReadersTests.cs) | `SystemMemoryReaders.CreateForCurrentPlatform` | On Windows it returns a `WindowsSystemMemoryReader`. Off Windows it throws `PlatformNotSupportedException` with the exact message. Each test is skipped on the other kind of operating system. |
+| [WindowsSystemMemoryReaderTests](SystemMemory/WindowsSystemMemoryReaderTests.cs) | `WindowsSystemMemoryReader`, live, Windows only | Calls the real `GlobalMemoryStatusEx` and checks bounds a correct read always meets: total at least 1 GiB, available from 0 to total, and used equal to total minus available. A wrong structure layout would read other fields' values into these. Skipped off Windows. |
 | [ByteUnitsTests](Units/ByteUnitsTests.cs) | `ByteUnits` | `BytesPerGb` is 1024^3. The default harness limits convert to exact byte counts. 0.1 GB rounds to the nearest byte. Half-byte ties round away from zero. Negative, NaN, infinite, and 2^63-byte inputs throw. `FormatGb` always shows three decimals, also under de-DE. |
 | [FixturePrivacyTests](FixturePrivacyTests.cs) | Every file in `Fixtures/` | No fixture contains a user profile path other than `C:\Users\example\`, on any drive, in JSON-escaped, plain, or forward-slash form, in any letter case. The detector is checked against known paths that use the placeholder name `someone`, so a broken pattern can't pass by finding nothing. A failure names the file, never the username. |
 
@@ -55,8 +73,9 @@ today the filter excludes nothing.
 - **Layout**: test folders and namespaces mirror the source project. `ComfyUi/` here tests
   `ComfyUi/` there, in the namespace `PromptToPixels.Integrations.Tests.ComfyUi`.
   `FixturePrivacyTests` sits at the project root because it checks the fixtures, not a source type.
-  `FakeHttpMessageHandler` sits in `ComfyUi/` beside the client tests that use it, and
-  `FakeProcessRunner` sits in `LmStudio/` beside the controller tests.
+  `FakeHttpMessageHandler` sits in `ComfyUi/` beside the client tests that use it,
+  `FakeProcessRunner` sits in `LmStudio/` beside the controller tests, and `FakeGpuCounterSource`
+  sits in `Gpu/` beside the reader tests.
 - **Fake HTTP**: `FakeHttpMessageHandler` answers from a queue of canned responses, in order, and
   records each request's method, URI, and body text. A request with nothing left in the queue
   throws, so an extra request fails the test. Client tests use the base address
@@ -64,16 +83,28 @@ today the filter excludes nothing.
 - **Fake process runner**: `FakeProcessRunner` returns queued `ProcessResult` values in order and
   records each call's executable, a copy of its arguments, and its timeout. A call with nothing
   left in the queue throws, so an extra command fails the test.
+- **Fake GPU counter source**: `FakeGpuCounterSource` returns queued `GpuCounterSnapshot` values in
+  order and counts the calls. A call with nothing left in the queue throws, so an extra read fails
+  the test.
+- **Operating-system skips**: a test that runs on only one kind of operating system uses xUnit v3's
+  `[Fact(Skip = "<reason>", SkipUnless = nameof(IsWindows))]`, or `SkipWhen` for the opposite. Each
+  such class has its own public static `IsWindows` property. A test that names a Windows-only type
+  also carries `[SupportedOSPlatform("windows")]`, so CA1416, an error in this repository, is met
+  without any suppression. The live GPU test also calls `Assert.SkipUnless` when the counter
+  category is missing.
+- **Live tests**: the two live tests assert by contract, such as "no value is negative" or "total is
+  at least 1 GiB", never exact values, because the numbers change on every run.
 - **Timing**: the timeout test asserts the exception and at least one request, never a number of
   polls, because how many fit in 30 ms depends on the machine. The pending, pending, completed test
   shows that polling repeats. `SystemProcessRunnerTests` give `dotnet` a 2-minute timeout and assert
-  outcomes, never durations.
+  outcomes, never durations. The live tests assert no timing either.
 - **Comments**: every test class has a summary and an "Interview angle" remark that says what the
   class shows a reviewer. Every test has a comment that starts with "Proves" and says what it
   proves and why. See rule 4 in [CLAUDE.md](../../CLAUDE.md).
 - **Boundary tests**: numeric limits are tested on both sides. `long.MaxValue` bytes parses and
   `long.MaxValue` + 1 fails. 0 bytes parses and -1 fails. A phys index of `int.MaxValue` parses
-  and one past it fails.
+  and one past it fails. An adapter at exactly the GPU floor does not qualify and one byte above
+  does. Available memory of 0 and equal to total is allowed, while -1 and one byte above total fail.
 - **Exact assertions**: most tests compare whole strings or exact numbers instead of checking that
   the output looks right.
 - **Culture-sensitive tests**: `ByteUnitsTests.FormatGb_UnderGermanCulture_StillUsesDot` sets
@@ -147,6 +178,13 @@ today the filter excludes nothing.
 - Inline captured data: `GpuCounterInstanceNameTests` uses two real instance names and their
   "Dedicated Usage" values from the developer's machine. The LUIDs in them are test data only. A
   LUID changes across reboots, so the source project never hard-codes one.
+- Inline probe data: `GpuAdapterSelectorTests` and `GpuMemoryReaderTests` use the two instance
+  names `luid_0x00000000_0x00017D23_phys_0` and `luid_0x00000000_0x0001A0A5_phys_0`, with the
+  upper-case hex the .NET API returned, and their "Dedicated Usage" (2961227776 and 0) and "Shared
+  Usage" (392667136 and 8192) values. `SystemMemoryReadingTests` uses total and available physical
+  memory of 33993306112 and 17804697600 bytes. All of these come from a read-only PowerShell probe
+  on the developer's machine on 2026-11-16 (UTC). The LUIDs are test data only. The high group of 1
+  in one selector test is synthetic, and so are the other byte values the tests build.
 
 ## Toolchain
 
@@ -158,7 +196,9 @@ today the filter excludes nothing.
 - No VSTest packages (`Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio`).
   [CLAUDE.md](../../CLAUDE.md) explains why.
 - One project reference, to `PromptToPixels.Integrations`. Through it, the build also copies
-  `ComfyUi/Workflows/text-to-image.json` next to the test binary.
+  `ComfyUi/Workflows/text-to-image.json` next to the test binary, and the package
+  `System.Diagnostics.PerformanceCounter` arrives, which `WindowsGpuCounterSourceTests` uses to
+  check whether the counter category exists.
 - The project file copies `Fixtures\**` to the output folder with `PreserveNewest`.
 - Targets `net10.0` with nullable reference types and implicit usings on.
 
@@ -166,7 +206,14 @@ today the filter excludes nothing.
 
 These gaps exist today. Nothing in this list is tested.
 
-- Nothing runs against a live ComfyUI or real GPU counters, and there are no `Benchmark` tests.
+- Nothing runs against a live ComfyUI, and there are no `Benchmark` tests. The real GPU counters
+  and `GlobalMemoryStatusEx` are read only by the two live tests, which check a contract, not
+  exact values.
+- Four branches of the Windows classes have no automated test: the "GPU Adapter Memory" category
+  not existing, a "Dedicated Usage" or "Shared Usage" counter missing, `GlobalMemoryStatusEx`
+  failing, and a byte count too large for `long`.
+- The two off-Windows tests never run on Windows, so a Windows run does not check the
+  `PlatformNotSupportedException` messages.
 - No capture of a job that failed during execution exists. The unsuccessful-entry tests use
   hand-written JSON, so that shape is an assumption.
 - Cancellation is tested only with a token cancelled before the first poll, not during a delay

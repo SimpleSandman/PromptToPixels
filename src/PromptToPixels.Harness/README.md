@@ -89,7 +89,7 @@ The defaults in `HarnessThresholds.Default`:
 - Project references: [PromptToPixels.Integrations](../PromptToPixels.Integrations/README.md), for
   `ByteUnits`, which `CsvMeasurementWriter`, `HarnessThresholds`, and `ThresholdEvaluator` use to
   convert between bytes and binary GB.
-- NuGet packages: none.
+- NuGet packages: no direct package reference. `System.Diagnostics.PerformanceCounter` arrives through `PromptToPixels.Integrations`.
 - Targets `net10.0` with nullable reference types and implicit usings on. The SDK is pinned in
   [global.json](../../global.json).
 

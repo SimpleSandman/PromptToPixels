@@ -8,8 +8,8 @@ namespace PromptToPixels.Integrations.Gpu;
 /// <remarks>
 /// A LUID is unique only until the next reboot or driver reset, and is not stable across them. On the
 /// developer's machine one GPU showed 0x0001784c in an earlier session and 0x00017eb1 today. So no LUID
-/// is ever hard-coded in this code base. Choosing which adapter to read is a later slice's job, done at
-/// runtime from live data.
+/// is ever hard-coded in this code base. <see cref="GpuAdapterSelector"/> chooses which adapter to read,
+/// at run time from live data.
 /// </remarks>
 /// <param name="High">The high 32 bits (the first hex group in the instance name).</param>
 /// <param name="Low">The low 32 bits (the second hex group).</param>

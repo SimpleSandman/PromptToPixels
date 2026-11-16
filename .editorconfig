@@ -31,6 +31,12 @@ tab_width = 4
 # New line preferences
 insert_final_newline = false
 
+#### Analyzer severities ####
+
+# CA1416 (platform compatibility) is an error: a Windows-only call outside an OperatingSystem.IsWindows() check or a
+# [SupportedOSPlatform("windows")] member fails the build, so the net10.0 projects keep building and running on Linux.
+dotnet_diagnostic.CA1416.severity = error
+
 #### .NET Coding Conventions ####
 [*.{cs,vb}]
 
