@@ -6,4 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Copy the ComfyUI workflow graphs to the output folder. Copy-to-output items flow through project references,
+         so the files also land next to every referencing project's binary (the tests read them from there). -->
+    <None Update="ComfyUi\Workflows\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

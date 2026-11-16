@@ -1,8 +1,9 @@
 # PromptToPixels.Integrations.Tests
 
 Unit tests for [PromptToPixels.Integrations](../../src/PromptToPixels.Integrations/README.md). Every
-test is deterministic and runs in process. None needs a GPU, ComfyUI, or a network. The only files
-tests read are the fixtures in `Fixtures/`, which the build copies next to the test binary.
+test is deterministic and runs in process. None needs a GPU, ComfyUI, or a network: the ComfyUI
+client is tested through a fake `HttpMessageHandler`. The only files tests read are the fixtures in
+`Fixtures/` and the committed workflow graph, which the build copies next to the test binary.
 
 ## How to run
 
@@ -22,6 +23,10 @@ today the filter excludes nothing.
 | Test class | Covers | Notable cases |
 |---|---|---|
 | [SystemStatsParserTests](ComfyUi/SystemStatsParserTests.cs) | `SystemStatsParser` and the `GpuDevice` GB helpers | Both fixtures parse to exact byte values. The full fixture with every unread field removed parses to the same result, so unread fields are ignored. GB helpers divide by 1024^3 (the fixture's total VRAM is 15.921875 GB). Missing, null, and empty `devices` all fail. A root that is not an object, a `devices` value that is not an array, and a device entry that is not an object each fail with their own message, and the entry's index is named. A missing or wrongly typed field is named in the error, including a missing `name`, `vram_total`, or `vram_free`, a fractional `vram_total`, and a `vram_total` of `long.MaxValue` + 1. `long.MaxValue` itself parses. A negative `vram_total` or `vram_free` fails with its own message naming the field, and 0 for both parses. A null argument is an `ArgumentNullException`. Invalid JSON becomes a `FormatException` with the `JsonException` inside. |
+| [PromptResponseParserTests](ComfyUi/PromptResponseParserTests.cs) | `PromptResponseParser` | The accepted fixture returns its prompt id. Both HTTP 400 fixtures read their type and exact message, and the failed-validation one gives exactly one node error line. A missing, null, numeric, or empty `prompt_id` fails. A missing or wrongly typed `error`, `error.type`, or `node_errors`, and each level inside `node_errors` (including `details: null`), fails with the path named. No `node_errors` means no node errors. Missing or empty `details` gives no suffix, and lines keep the response order. A root that is not an object, invalid JSON, and a null argument each fail. |
+| [HistoryParserTests](ComfyUi/HistoryParserTests.cs) | `HistoryParser` and `HistoryEntry.Succeeded` | The pending fixture is null. The completed fixture reads as succeeded with its one image, and asked about another id it is null. A hand-written entry with `completed` false and `status_str` `error` is not succeeded. An output node without `images` is skipped while the node beside it is read. Ten malformed shapes fail with the path named, including `images: null`. Invalid JSON, a null body, and an empty prompt id each fail. |
+| [ComfyUiClientTests](ComfyUi/ComfyUiClientTests.cs) | `ComfyUiClient` and its two exceptions | The method, URI, and body of every request are checked, with bodies compared as JSON. 2^64 - 1 in a workflow is sent digit for digit. HTTP 400 becomes `ComfyUiPromptRejectedException` with the parsed fixture, every 500 becomes an `HttpRequestException` with the status code, and `/free` accepts 204. A workflow that is not an object, not JSON, or null, an empty prompt id, and a null `HttpClient` each fail before any request. The history id is escaped (`a b/c` becomes `a%20b%2Fc`). Polling returns after pending, pending, completed (three requests). An unsuccessful entry throws after one request. No entry within 30 ms throws `TimeoutException` with the exact message. A cancelled token sends nothing, and zero durations are rejected. |
+| [WorkflowPolicyTests](ComfyUi/WorkflowPolicyTests.cs) | The committed `text-to-image.json`, read from the build output | The seed node, both prompt encoders, and the image saver exist with their class types. The seed is a non-negative whole number that fits in 64 bits. The positive prompt has the `safe` tag and none of `sensitive`, `nsfw`, and `explicit`. The negative prompt has all three and not `safe`. Tags are the comma-separated parts of the prompt text, trimmed, compared exactly. |
 | [GpuCounterInstanceNameTests](Gpu/GpuCounterInstanceNameTests.cs) | `GpuCounterInstanceName` (`Parse`, `TryParse`, `SumByLuid`) and `GpuLuid.ToString` | Real captured names. Uppercase hex. A synthetic non-zero high group with the top bit set (`0x8000abcd`) is read into `High` and formats back. Near-miss names such as a GPU Engine counter name, a trailing newline, a leading space, an Arabic-Indic digit, 7 hex digits, and a negative index. A phys index past `int.MaxValue` is a `FormatException`, not an `OverflowException`, and `int.MaxValue` itself parses. Sums add the `phys` instances of one LUID and keep adapters apart. A bad name makes the sum throw. |
 | [ByteUnitsTests](Units/ByteUnitsTests.cs) | `ByteUnits` | `BytesPerGb` is 1024^3. The default harness limits convert to exact byte counts. 0.1 GB rounds to the nearest byte. Half-byte ties round away from zero. Negative, NaN, infinite, and 2^63-byte inputs throw. `FormatGb` always shows three decimals, also under de-DE. |
 | [FixturePrivacyTests](FixturePrivacyTests.cs) | Every file in `Fixtures/` | No fixture contains a user profile path other than `C:\Users\example\`, on any drive, in JSON-escaped, plain, or forward-slash form, in any letter case. The detector is checked against known paths that use the placeholder name `someone`, so a broken pattern can't pass by finding nothing. A failure names the file, never the username. |
@@ -41,6 +46,14 @@ today the filter excludes nothing.
 - **Layout**: test folders and namespaces mirror the source project. `ComfyUi/` here tests
   `ComfyUi/` there, in the namespace `PromptToPixels.Integrations.Tests.ComfyUi`.
   `FixturePrivacyTests` sits at the project root because it checks the fixtures, not a source type.
+  `FakeHttpMessageHandler` sits in `ComfyUi/` beside the client tests that use it.
+- **Fake HTTP**: `FakeHttpMessageHandler` answers from a queue of canned responses, in order, and
+  records each request's method, URI, and body text. A request with nothing left in the queue
+  throws, so an extra request fails the test. Client tests use the base address
+  `http://comfy.test/`.
+- **Timing**: the timeout test asserts the exception and at least one request, never a number of
+  polls, because how many fit in 30 ms depends on the machine. The pending, pending, completed test
+  shows that polling repeats.
 - **Comments**: every test class has a summary and an "Interview angle" remark that says what the
   class shows a reviewer. Every test has a comment that starts with "Proves" and says what it
   proves and why. See rule 4 in [CLAUDE.md](../../CLAUDE.md).
@@ -75,6 +88,30 @@ today the filter excludes nothing.
     with a space after each `:` and `,`, and no final newline) are as captured.
   - The raw response was never written to disk. It was fetched and sanitized in memory, and only
     the sanitized text was saved.
+- Five `POST /prompt` and `GET /history/{prompt_id}` responses, used by
+  `PromptResponseParserTests`, `HistoryParserTests`, and `ComfyUiClientTests`. They were captured
+  on 2026-11-16 (UTC) from ComfyUI 0.44.2 on the developer's machine, by a PowerShell script that
+  sanitized each response in memory before writing it. No substitution was needed, because no
+  response contained a user profile path. Each file is byte for byte what ComfyUI sent: one line,
+  no final newline. Only the file names were chosen by hand.
+  - [Fixtures/prompt.accepted.json](Fixtures/prompt.accepted.json): the HTTP 200 answer that
+    accepted a workflow.
+  - [Fixtures/prompt.missing_node_type.json](Fixtures/prompt.missing_node_type.json): from a graph
+    naming a node type that does not exist. Rejected with HTTP 400 before anything was queued.
+  - [Fixtures/prompt.failed_validation.json](Fixtures/prompt.failed_validation.json): from the real
+    graph with an invalid sampler name. Rejected with HTTP 400 before anything was queued.
+  - [Fixtures/history.pending.json](Fixtures/history.pending.json): the answer while the job was
+    still queued or running: an empty object.
+  - [Fixtures/history.completed.json](Fixtures/history.completed.json): the answer after the job
+    finished.
+- `POST /free` answered HTTP 200 with an empty body. That answer is not a file; the `FreeAsync`
+  test queues an empty 200 body to match it.
+- The workflow graph is not a fixture. It lives in the source project as
+  [text-to-image.json](../../src/PromptToPixels.Integrations/ComfyUi/Workflows/text-to-image.json),
+  described in that project's README, and reaches the test output through the project reference.
+  `FixturePrivacyTests` scans only `Fixtures/`, so it does not scan the graph.
+- Hand-written JSON: the unsuccessful history entries, the malformed responses, and the two-node
+  rejection are written inside the tests. None of them contains prompt text.
 - The project file copies `Fixtures\**` next to the test binary, and the tests read the fixtures
   from `AppContext.BaseDirectory`. `FixturePrivacyTests` scans every one of them for user profile
   paths.
@@ -91,7 +128,8 @@ today the filter excludes nothing.
   setting is what makes `dotnet test` use Microsoft Testing Platform instead of VSTest.
 - No VSTest packages (`Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio`).
   [CLAUDE.md](../../CLAUDE.md) explains why.
-- One project reference, to `PromptToPixels.Integrations`.
+- One project reference, to `PromptToPixels.Integrations`. Through it, the build also copies
+  `ComfyUi/Workflows/text-to-image.json` next to the test binary.
 - The project file copies `Fixtures\**` to the output folder with `PreserveNewest`.
 - Targets `net10.0` with nullable reference types and implicit usings on.
 
@@ -100,3 +138,7 @@ today the filter excludes nothing.
 These gaps exist today. Nothing in this list is tested.
 
 - Nothing runs against a live ComfyUI or real GPU counters, and there are no `Benchmark` tests.
+- No capture of a job that failed during execution exists. The unsuccessful-entry tests use
+  hand-written JSON, so that shape is an assumption.
+- Cancellation is tested only with a token cancelled before the first poll, not during a delay
+  between polls.
