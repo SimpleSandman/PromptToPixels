@@ -1,9 +1,14 @@
 # PromptToPixels.Integrations.Tests
 
 Unit tests for [PromptToPixels.Integrations](../../src/PromptToPixels.Integrations/README.md). Every
-test is deterministic and runs in process. None needs a GPU, ComfyUI, or a network: the ComfyUI
-client is tested through a fake `HttpMessageHandler`. The only files tests read are the fixtures in
-`Fixtures/` and the committed workflow graph, which the build copies next to the test binary.
+test is deterministic. All run in process except two in `SystemProcessRunnerTests`, which start the
+real `dotnet` executable. No test starts `lms`. None needs a GPU, ComfyUI, LM Studio, or a network:
+the ComfyUI client is tested through a fake `HttpMessageHandler`, and the LM Studio controller
+through a fake process runner. The two `dotnet` tests set `DOTNET_CLI_TELEMETRY_OPTOUT` to `1` in
+the test process before the call and restore the previous value in a `finally` block. The child
+inherits it, so the .NET CLI sends no telemetry and the tests stay off the network. The only files
+tests read are the fixtures in `Fixtures/` and the committed workflow graph, which the build copies
+next to the test binary.
 
 ## How to run
 
@@ -28,6 +33,10 @@ today the filter excludes nothing.
 | [ComfyUiClientTests](ComfyUi/ComfyUiClientTests.cs) | `ComfyUiClient` and its two exceptions | The method, URI, and body of every request are checked, with bodies compared as JSON. 2^64 - 1 in a workflow is sent digit for digit. HTTP 400 becomes `ComfyUiPromptRejectedException` with the parsed fixture, every 500 becomes an `HttpRequestException` with the status code, and `/free` accepts 204. A workflow that is not an object, not JSON, or null, an empty prompt id, and a null `HttpClient` each fail before any request. The history id is escaped (`a b/c` becomes `a%20b%2Fc`). Polling returns after pending, pending, completed (three requests). An unsuccessful entry throws after one request. No entry within 30 ms throws `TimeoutException` with the exact message. A cancelled token sends nothing, and zero durations are rejected. |
 | [WorkflowPolicyTests](ComfyUi/WorkflowPolicyTests.cs) | The committed `text-to-image.json`, read from the build output | The seed node, both prompt encoders, and the image saver exist with their class types. The seed is a non-negative whole number that fits in 64 bits. The positive prompt has the `safe` tag and none of `sensitive`, `nsfw`, and `explicit`. The negative prompt has all three and not `safe`. Tags are the comma-separated parts of the prompt text, trimmed, compared exactly. |
 | [GpuCounterInstanceNameTests](Gpu/GpuCounterInstanceNameTests.cs) | `GpuCounterInstanceName` (`Parse`, `TryParse`, `SumByLuid`) and `GpuLuid.ToString` | Real captured names. Uppercase hex. A synthetic non-zero high group with the top bit set (`0x8000abcd`) is read into `High` and formats back. Near-miss names such as a GPU Engine counter name, a trailing newline, a leading space, an Arabic-Indic digit, 7 hex digits, and a negative index. A phys index past `int.MaxValue` is a `FormatException`, not an `OverflowException`, and `int.MaxValue` itself parses. Sums add the `phys` instances of one LUID and keep adapters apart. A bad name makes the sum throw. |
+| [LmsPsParserTests](LmStudio/LmsPsParserTests.cs) | `LmsPsParser` | The empty fixture is an empty list. The loaded fixture reads as one model with its exact identifier, key, status, context length, and size, while its twenty unread fields are ignored. Two hand-written entries in reverse alphabetical order keep their order. Twelve malformed shapes each fail with the exact message and path, including a root object, a non-object element at `[1]`, a fractional or negative `contextLength`, and a quoted `sizeBytes`. `not json` and an empty string become a `FormatException` with the `JsonException` inside. A null argument is an `ArgumentNullException`. |
+| [LmStudioControllerTests](LmStudio/LmStudioControllerTests.cs) | `LmStudioController` and `LmStudioOptions` | Each option rule fails with `ParamName` `options.<Property>`: six bad keys (including `--yes` and a trailing newline, which shows the `\z` anchor), seven bad GPU values (including `MAX`, `1.5`, and `0,5`), a context length of 0 or -1, zero timeouts, and an empty command. Valid keys and GPU values build a controller that runs nothing. Executables, argument lists, and timeouts are checked exactly, against the literal defaults, and one test sets all five settings to custom values. A load never sends `-y` or `--yes`, lists only after it exits, and returns the load's duration. A failed or timed-out load runs no listing. Exit code 0 is not ready when nothing is listed, another model is listed, the key is listed in upper case, or only the `modelKey` field matches. A listing that exits 0 with cut-off JSON throws `FormatException`. Unload runs only when something is listed and checks the listing afterwards. de-DE still sends `8192`. |
+| [LmStudioCommandExceptionTests](LmStudio/LmStudioCommandExceptionTests.cs) | `LmStudioCommandException` | The whole five-line message is compared. Trailing newlines are trimmed and empty output shows as `(empty)`. Color, cursor, and erase-line sequences are removed. Output longer than 300 characters is cut to 300, after escape sequences are removed, not before. A timed-out result says "The command timed out." and has no exit code line. A result with no exit code that did not time out shows `Exit code: none`. |
+| [SystemProcessRunnerTests](Processes/SystemProcessRunnerTests.cs) | `SystemProcessRunner` | `dotnet --version` exits 0 with a version on standard output. An unknown `dotnet` command exits non-zero without an exception. A missing executable throws `Win32Exception`. A zero timeout, a `TimeSpan.MaxValue` timeout (too long for the timer, rejected with `ArgumentOutOfRangeException`), a null file name, null arguments, and a cancelled token throw before anything starts: these tests name a missing executable, so an attempted start would have thrown `Win32Exception` instead. |
 | [ByteUnitsTests](Units/ByteUnitsTests.cs) | `ByteUnits` | `BytesPerGb` is 1024^3. The default harness limits convert to exact byte counts. 0.1 GB rounds to the nearest byte. Half-byte ties round away from zero. Negative, NaN, infinite, and 2^63-byte inputs throw. `FormatGb` always shows three decimals, also under de-DE. |
 | [FixturePrivacyTests](FixturePrivacyTests.cs) | Every file in `Fixtures/` | No fixture contains a user profile path other than `C:\Users\example\`, on any drive, in JSON-escaped, plain, or forward-slash form, in any letter case. The detector is checked against known paths that use the placeholder name `someone`, so a broken pattern can't pass by finding nothing. A failure names the file, never the username. |
 
@@ -46,14 +55,19 @@ today the filter excludes nothing.
 - **Layout**: test folders and namespaces mirror the source project. `ComfyUi/` here tests
   `ComfyUi/` there, in the namespace `PromptToPixels.Integrations.Tests.ComfyUi`.
   `FixturePrivacyTests` sits at the project root because it checks the fixtures, not a source type.
-  `FakeHttpMessageHandler` sits in `ComfyUi/` beside the client tests that use it.
+  `FakeHttpMessageHandler` sits in `ComfyUi/` beside the client tests that use it, and
+  `FakeProcessRunner` sits in `LmStudio/` beside the controller tests.
 - **Fake HTTP**: `FakeHttpMessageHandler` answers from a queue of canned responses, in order, and
   records each request's method, URI, and body text. A request with nothing left in the queue
   throws, so an extra request fails the test. Client tests use the base address
   `http://comfy.test/`.
+- **Fake process runner**: `FakeProcessRunner` returns queued `ProcessResult` values in order and
+  records each call's executable, a copy of its arguments, and its timeout. A call with nothing
+  left in the queue throws, so an extra command fails the test.
 - **Timing**: the timeout test asserts the exception and at least one request, never a number of
   polls, because how many fit in 30 ms depends on the machine. The pending, pending, completed test
-  shows that polling repeats.
+  shows that polling repeats. `SystemProcessRunnerTests` give `dotnet` a 2-minute timeout and assert
+  outcomes, never durations.
 - **Comments**: every test class has a summary and an "Interview angle" remark that says what the
   class shows a reviewer. Every test has a comment that starts with "Proves" and says what it
   proves and why. See rule 4 in [CLAUDE.md](../../CLAUDE.md).
@@ -65,6 +79,8 @@ today the filter excludes nothing.
 - **Culture-sensitive tests**: `ByteUnitsTests.FormatGb_UnderGermanCulture_StillUsesDot` sets
   `CurrentCulture` and `CurrentUICulture` to de-DE, where "," is the decimal separator. It restores
   both in a `finally` block so de-DE doesn't leak into other tests.
+  `LmStudioControllerTests.LoadModelAsync_UnderGermanCulture_StillSendsPlainDigits` does the same
+  and checks that the context length is still sent as `8192`.
 
 ## Fixtures
 
@@ -104,14 +120,25 @@ today the filter excludes nothing.
     still queued or running: an empty object.
   - [Fixtures/history.completed.json](Fixtures/history.completed.json): the answer after the job
     finished.
+- Two `lms ps --json` outputs, used by `LmsPsParserTests` and `LmStudioControllerTests`. They were
+  captured on 2026-11-16 (UTC) against the LM Studio CLI at commit `43d4b26`. Each file is byte for
+  byte what `lms ps --json` printed, including the final newline. No substitution was needed,
+  because neither held a user profile path. Only the file names were chosen by hand.
+  - [Fixtures/lms_ps.empty.json](Fixtures/lms_ps.empty.json): the output with nothing loaded, `[]`.
+  - [Fixtures/lms_ps.loaded.json](Fixtures/lms_ps.loaded.json): the output with one model listed.
 - `POST /free` answered HTTP 200 with an empty body. That answer is not a file; the `FreeAsync`
   test queues an empty 200 body to match it.
 - The workflow graph is not a fixture. It lives in the source project as
   [text-to-image.json](../../src/PromptToPixels.Integrations/ComfyUi/Workflows/text-to-image.json),
   described in that project's README, and reaches the test output through the project reference.
   `FixturePrivacyTests` scans only `Fixtures/`, so it does not scan the graph.
-- Hand-written JSON: the unsuccessful history entries, the malformed responses, and the two-node
-  rejection are written inside the tests. None of them contains prompt text.
+- Hand-written JSON: the unsuccessful history entries, the malformed responses, the two-node
+  rejection, the malformed and two-entry `lms ps` outputs, and the listings with another identifier
+  are written inside the tests. None of them contains prompt text.
+- Inline `lms` texts: the controller and exception tests reuse texts and numbers from the `lms`
+  capture, inside results built in the tests: "Model loaded successfully in 4.43s." on standard
+  error with a 4.72 s load, "Error: Model does not exist." from a listing during a load, and
+  "Cannot find a model matching the provided model key" from a load with an unknown key.
 - The project file copies `Fixtures\**` next to the test binary, and the tests read the fixtures
   from `AppContext.BaseDirectory`. `FixturePrivacyTests` scans every one of them for user profile
   paths.
@@ -142,3 +169,9 @@ These gaps exist today. Nothing in this list is tested.
   hand-written JSON, so that shape is an assumption.
 - Cancellation is tested only with a token cancelled before the first poll, not during a delay
   between polls.
+- Nothing runs `lms` or a live LM Studio. No capture with more than one model loaded exists, so
+  the two-entry tests use hand-written JSON.
+- `SystemProcessRunner`'s timeout-and-kill path has no automated test, and neither has cancelling
+  while a process runs. No test shows that standard input is closed, that arguments with spaces or
+  quotes reach the process unchanged through `ArgumentList`, or that non-ASCII output is decoded as
+  UTF-8: the two `dotnet` commands read no input, take one plain argument, and print ASCII.
