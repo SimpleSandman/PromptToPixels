@@ -76,9 +76,8 @@ public static class HistoryParser
         }
     }
 
-    // Collects the images of every output node, in the order of the response. A node with no "images" property (one
-    // that outputs text or latents, for example) is skipped. A node that has "images" must hold an array of objects,
-    // so a JSON null is a broken response, not "no images".
+    // Collects the images of every output node, in the order of the response. A node with no "images" property is skipped.
+    // A node that has "images" must hold an array of objects, so a JSON null is a broken response, not "no images".
     private static List<OutputImage> ParseImages(JsonElement outputs, string outputsPath)
     {
         List<OutputImage> images = [];

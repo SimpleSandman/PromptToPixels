@@ -18,7 +18,7 @@ namespace PromptToPixels.Integrations.Tests.ComfyUi;
 /// </remarks>
 public class WorkflowPolicyTests
 {
-    // Node ids in the committed graph. "90:" is the prefix ComfyUI gives nodes inside a group node.
+    // Node ids in the committed graph. Node 90 is a subgraph, and the nodes inside it appear as "90:<id>".
     private const string SeedNodeId = "92";
     private const string PositivePromptNodeId = "90:77";
     private const string NegativePromptNodeId = "90:75";
