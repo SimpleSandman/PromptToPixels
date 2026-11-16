@@ -121,9 +121,11 @@ today the filter excludes nothing.
   - [Fixtures/history.completed.json](Fixtures/history.completed.json): the answer after the job
     finished.
 - Two `lms ps --json` outputs, used by `LmsPsParserTests` and `LmStudioControllerTests`. They were
-  captured on 2026-11-16 (UTC) against the LM Studio CLI at commit `43d4b26`. Each file is byte for
-  byte what `lms ps --json` printed, including the final newline. No substitution was needed,
-  because neither held a user profile path. Only the file names were chosen by hand.
+  captured on 2026-11-16 (UTC) against the LM Studio CLI at commit `43d4b26`. Each file holds the
+  text `lms ps --json` printed, ending in one newline. Git manages that newline like any other text
+  file's line ending, so it is LF in the repository and can be CRLF in a Windows working copy.
+  No substitution was needed, because neither held a user profile path. Only the file names were
+  chosen by hand.
   - [Fixtures/lms_ps.empty.json](Fixtures/lms_ps.empty.json): the output with nothing loaded, `[]`.
   - [Fixtures/lms_ps.loaded.json](Fixtures/lms_ps.loaded.json): the output with one model listed.
 - `POST /free` answered HTTP 200 with an empty body. That answer is not a file; the `FreeAsync`

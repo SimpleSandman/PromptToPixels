@@ -10,7 +10,7 @@ namespace PromptToPixels.Integrations.Tests.LmStudio;
 /// </summary>
 /// <remarks>
 /// Interview angle: contract testing a CLI's machine-readable output. The happy paths use what <c>lms</c> really
-/// printed, byte for byte, so the parser is shown to match the tool rather than a guess about it. The loaded fixture
+/// printed, so the parser is shown to match the tool rather than a guess about it. The loaded fixture
 /// carries twenty fields the parser never reads, which proves extra fields are ignored. The failure tests show a
 /// broken output fails at once, naming the JSON path, instead of a NullReferenceException in the controller.
 /// </remarks>
