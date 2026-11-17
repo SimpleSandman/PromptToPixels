@@ -15,8 +15,8 @@ public sealed class GpuMemoryReader
     /// The default floor, 256 MiB. An adapter whose dedicated usage is not above it does not count as in use.
     /// </summary>
     /// <remarks>
-    /// A second adapter is listed beside the GPU and may show a small non-zero dedicated value, so the floor keeps it
-    /// from counting as in use.
+    /// On the developer's machine a second adapter is listed beside the GPU. It read 0 bytes of dedicated memory in every
+    /// capture, and the floor keeps it from counting as in use if it ever reports a small non-zero value.
     /// </remarks>
     public const long DefaultMinimumDedicatedBytes = 268_435_456;
 

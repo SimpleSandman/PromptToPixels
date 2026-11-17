@@ -7,11 +7,11 @@ never exact values: `WindowsGpuCounterSourceTests` reads the "GPU Adapter Memory
 Windows. All tests run in process except two in `SystemProcessRunnerTests`, which start the real
 `dotnet` executable. No test starts `lms`. None needs ComfyUI, LM Studio, or a network: the ComfyUI
 client is tested through a fake `HttpMessageHandler`, the LM Studio controller through a fake
-process runner, and the GPU memory reader through a fake counter source. The two `dotnet` tests set `DOTNET_CLI_TELEMETRY_OPTOUT` to `1` in
-the test process before the call and restore the previous value in a `finally` block. The child
-inherits it, so the .NET CLI sends no telemetry and the tests stay off the network. The only files
-tests read are the fixtures in `Fixtures/` and the committed workflow graph, which the build copies
-next to the test binary.
+process runner, and the GPU memory reader through a fake counter source. The two `dotnet` tests
+set `DOTNET_CLI_TELEMETRY_OPTOUT` to `1` in the test process before the call and restore the
+previous value in a `finally` block. The child inherits it, so the .NET CLI sends no telemetry
+and the tests stay off the network. The only files tests read are the fixtures in `Fixtures/`
+and the committed workflow graph, which the build copies next to the test binary.
 
 ## How to run
 
