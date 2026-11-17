@@ -14,6 +14,8 @@ Personal portfolio project. It is not employer work. Keep employment details out
 
 ## Working rules
 
+Start every task by proposing a plan. Do not create, edit, or delete any file until the user approves it. This holds in every permission mode, because a session does not always open in Plan mode.
+
 1. Work on a branch, never on main. Never stage, commit, push, or merge. The user reviews every diff in Visual Studio and commits by hand. Do not ask whether to commit and do not offer to.
 2. Small changes, one concern each. No reformatting churn or unrelated whitespace edits.
 3. Every deterministic behavior gets an xUnit test in the same change. Bug fixes start with a failing test.
