@@ -1,22 +1,28 @@
 ---
 name: verify
-description: Build the solution and run the non-benchmark tests, then report the results as text. Use after any code change, before any commit, and whenever the user asks whether the build or tests pass.
+description: Build the solution, run the non-benchmark tests for the solution and for each test project, check the READMEs and whitespace, then report the results as text. Use after any code change, before the task report, and whenever the user asks whether the build or tests pass.
 ---
 
 # Verify
 
-Run these from the repository root, in order, and stop at the first failure:
+Run these from the repository root, in order, each command by itself, and stop at the first failure:
 
 1. `dotnet build --nologo`
 2. `dotnet test --filter-not-trait "Category=Benchmark"`
-3. `powershell -NoProfile -File scripts/check-readmes.ps1` (fails if any project folder, meaning any folder with a .csproj, has no README.md; exit code 1 lists those folders, and exit code 2 means the check could not run)
+3. One command for each test project under `tests/`: `dotnet test --project <path to the .csproj> --filter-not-trait "Category=Benchmark"`. Find the .csproj files with your file search tool, not a shell loop.
+4. `powershell -NoProfile -File scripts/check-readmes.ps1` (fails if any project folder, meaning any folder with a .csproj, has no README.md; exit code 1 lists those folders, and exit code 2 means the check could not run)
+5. `git diff --check` (lists trailing whitespace and similar errors in changed files that git already tracks, and prints nothing when there are none. It does not look at new files that git does not track yet)
 
 Report:
 
 - each command exactly as it was run
-- pass or fail, with the test counts (passed, failed, skipped)
+- the warning and error counts from the build
+- for the solution run and for each test project: total, passed, failed, and skipped
+- whether the per-project totals add up to the solution total
+- each skipped test's name and the reason it reported
 - for each failure: the test name and its first error message, as text
 - the README check output: every project folder it lists as missing a README.md, or the folder count when none are missing
+- the `git diff --check` output, or "no output". Say so when the change adds new files, because that command did not check them
 
 Rules:
 

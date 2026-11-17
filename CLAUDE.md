@@ -9,22 +9,26 @@ Personal portfolio project. It is not employer work. Keep employment details out
 - Build: `dotnet build`
 - Tests for every change: `dotnet test --filter-not-trait "Category=Benchmark"` (xUnit on MTP does not accept the VSTest `--filter` syntax)
 - Benchmarks and the measurement harness: only when the user asks, because they load and unload models on the real GPU
+- Run each command by itself, exactly as the task or a skill gives it. No loops, shell variables, command substitution, pipes, or appended `echo`.
+- Change files with the edit tool, never with `sed`, `Set-Content`, or shell redirection. `sed` once rewrote the line endings of 14 files in this repo.
 
 ## Working rules
 
-1. Work on a branch, never on main. Do not commit, push, or merge unless the user asks. The user reviews every diff in Visual Studio first.
+1. Work on a branch, never on main. Never stage, commit, push, or merge. The user reviews every diff in Visual Studio and commits by hand. Do not ask whether to commit and do not offer to.
 2. Small changes, one concern each. No reformatting churn or unrelated whitespace edits.
 3. Every deterministic behavior gets an xUnit test in the same change. Bug fixes start with a failing test.
 4. Comment everything you write: what it proves and why. Each test class gets a short "Interview angle" comment.
-5. After a change, run the `verify` skill and report the commands, the pass or fail summary, and any failures as text. Never say tests passed unless they ran in this session.
+5. After a change, run the `verify` skill. End every task with the `task-report` skill, which reports the commands, the results, and any failures as text. Never say tests passed unless they ran in this session.
 6. Never read, create, or commit secrets (`.env` files, tokens, connection strings with passwords). Connection strings come from user secrets through `Name=ConnectionStrings:...`, which the user sets.
-7. Stay inside this repo. The one exception is your session scratchpad, for throwaway checks only: say in your report what you put there, and never move anything from it into the repo without asking. Ask before installing anything, deleting files, or touching LM Studio, ComfyUI, or Docker containers and volumes.
+7. Stay inside this repo, for reads as well as writes. Do not open or search files anywhere else, including the NuGet package cache and the SDK folders. If you need a package or SDK fact that the task does not give, say so in your plan or report. The one exception is your session scratchpad, for throwaway checks only: say in your report what you put there, and never move anything from it into the repo without asking. Ask before installing anything, deleting files, or touching LM Studio, ComfyUI, or Docker containers and volumes.
 8. The versioned SQL scripts are the schema source of truth. Never hand-edit scaffolded EF Core files; customize in partial classes and `OnModelCreatingPartial`.
 9. Every project folder (any folder with a .csproj) has a README.md written with the `project-readme` skill. Update it in the same change whenever the project's behavior, structure, or dependencies change.
+10. Windows-only APIs live in classes marked `[SupportedOSPlatform("windows")]`, behind an interface. Outside tests, only a factory that checks `OperatingSystem.IsWindows()` creates them. CA1416 is a build error (`.editorconfig`). Never suppress it or change its severity.
+11. State a fact about an external system (ComfyUI, LM Studio, Windows, a NuGet package, the SDK) in a comment or README only when the task's facts list gives it or a command you ran in this session shows it. Keep what was observed and the reason for a design in separate sentences. Quote every other such sentence in your report so it can be checked.
 
 ## Decisions
 
-Design decisions and specs come from the user. If a spec is missing or ambiguous, ask instead of guessing.
+Design decisions and specs come from the user. If a spec is missing or ambiguous, ask instead of guessing. If an approach, command form, or package version that the task specifies fails, stop and report it. Do not switch to another by yourself.
 
 ## Content scope (details in the project's content policy)
 
