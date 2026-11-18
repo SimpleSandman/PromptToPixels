@@ -21,7 +21,7 @@ namespace PromptToPixels.Harness.Tests.Measurements;
 /// </remarks>
 public class RunSummaryWriterTests
 {
-    // The sample from the task, as the writer must produce it. The literal's own line ends depend on how git checked this
+    // The fixed sample text, as the writer must produce it. The literal's own line ends depend on how git checked this
     // file out (LF or CRLF), so they are normalized to "\n" here. That changes only the test source, not what is compared:
     // the writer must still produce "\n" line ends and the one final "\n".
     private static readonly string SampleText = """
@@ -57,7 +57,7 @@ public class RunSummaryWriterTests
         }
         """.ReplaceLineEndings("\n") + "\n";
 
-    // The sample summary from the task. Tests use `with` to change one field.
+    // The fixed sample summary. Tests use `with` to change one field.
     private static RunSummary Sample()
     {
         return new RunSummary(
@@ -103,7 +103,7 @@ public class RunSummaryWriterTests
         Assert.StartsWith(expectedMessage, ex.Message);
     }
 
-    // Proves the writer's output for the task's sample matches the expected text character for character: names, order,
+    // Proves the writer's output for the fixed sample matches the expected text character for character: names, order,
     // two-space indents, "\n" line ends, number formats, the empty array, null, and the final "\n".
     [Fact]
     public void Format_Sample_MatchesExpectedText()
@@ -187,9 +187,9 @@ public class RunSummaryWriterTests
     }
 
     // Proves text with "+" and a non-ASCII letter comes out as pure ASCII and still reads back as the original text. The
-    // two escaped forms below were observed in this session's run; the exact escape text,
+    // two escaped forms below were observed in a test run on .NET 10 on 2026-11-17. The exact escape text,
     // including the letter case of the hex digits, is not documented. They are pinned because the default encoder escapes
-    // "+", so an escaped "+" shows the default encoder is the one in use.
+    // "+" and the relaxed encoder does not, so an escaped "+" shows the relaxed encoder is not in use.
     [Fact]
     public void Format_PlusSignAndNonAsciiText_ReadBackEqual_AndOutputIsAscii()
     {

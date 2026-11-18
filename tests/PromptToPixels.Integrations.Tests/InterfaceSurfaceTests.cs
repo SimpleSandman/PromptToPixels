@@ -16,7 +16,7 @@ namespace PromptToPixels.Integrations.Tests;
 /// Interview angle: keeping a seam honest. An interface extracted for testing drifts when someone adds a public method to
 /// the class and forgets the interface. Code written against the interface then can't reach the new method, and a fake
 /// built from the interface no longer stands in for the real thing. Comparing the two method sets by reflection makes
-/// that drift a failing test instead of a surprise in the next task. The class sits at the project root because it
+/// that drift a failing test instead of a surprise later. The class sits at the project root because it
 /// covers three folders.
 /// </remarks>
 public class InterfaceSurfaceTests
