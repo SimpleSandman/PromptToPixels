@@ -133,6 +133,22 @@ public sealed class RunFileWriterTests : IDisposable
         Assert.Equal(Encoding.UTF8.GetBytes(CsvMeasurementWriter.Header + "\r\n"), File.ReadAllBytes(files.CsvPath));
     }
 
+    // Proves the writer does not compare the rows' run id with the summary's: rows of another run are written as they
+    // are, into the file named by the summary's run id. The other id is in the CSV text, and the bytes equal
+    // CsvMeasurementWriter's output for the same rows.
+    [Fact]
+    public void Write_RowsWithAnotherRunId_WritesThemUnchanged()
+    {
+        const string otherRun = "20991231T235959Z";
+        List<MeasurementRow> rows = Rows().Select(row => row with { RunId = otherRun }).ToList();
+
+        RunFiles files = RunFileWriter.Write(_root, Summary(), rows);
+
+        Assert.Equal(Path.Combine(_root, Run + ".csv"), files.CsvPath);
+        Assert.Contains(otherRun, File.ReadAllText(files.CsvPath), StringComparison.Ordinal);
+        Assert.Equal(BytesOf(stream => CsvMeasurementWriter.Write(stream, rows)), File.ReadAllBytes(files.CsvPath));
+    }
+
     // Proves a missing folder, two levels deep, is created and receives both files.
     [Fact]
     public void Write_MissingDirectory_IsCreated()
