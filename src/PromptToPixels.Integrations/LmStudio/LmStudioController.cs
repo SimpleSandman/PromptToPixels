@@ -26,8 +26,11 @@ namespace PromptToPixels.Integrations.LmStudio;
 /// an unknown key showed an interactive picker and did not exit, so a wrong key fails only when
 /// <see cref="LmStudioOptions.LoadTimeout"/> is reached.
 /// </para>
+/// <para>
+/// It implements <see cref="ILmStudioController"/>, the test seam for code that calls it.
+/// </para>
 /// </remarks>
-public sealed partial class LmStudioController
+public sealed partial class LmStudioController : ILmStudioController
 {
     private readonly IProcessRunner _runner;
     private readonly LmStudioOptions _options;

@@ -18,7 +18,12 @@ and the byte and binary GB conversions those readings use.
   `lms ps --json`, and unloads them with `lms unload --all`. Nothing calls it yet.
 - A process runner starts a command with no shell, collects its output and exit code, and kills
   its process tree at a timeout.
-- Holds one API-format workflow graph and copies it to the build output.
+- Holds one API-format workflow graph and copies it to the build output. `TextToImageWorkflow`
+  builds its path under an output folder and names its seed node and input.
+- Sets a new seed (any number input of any node) in a workflow graph, and refuses a graph where
+  that input is missing, null, or not a number. Nothing calls it yet.
+- `IComfyUiClient`, `ILmStudioController`, and `IGpuMemoryReader` mirror the public methods of the
+  three classes, as test seams for code that calls them.
 - Parses Windows "GPU Adapter Memory" counter instance names strictly, and sums counter readings
   per adapter.
 - Reads the dedicated and shared GPU memory in use on the one adapter really in use, from the
@@ -36,10 +41,10 @@ and the byte and binary GB conversions those readings use.
 
 | Folder | Responsibility | Key types |
 |---|---|---|
-| `ComfyUi/` | Call ComfyUI's HTTP API and parse its responses | [ComfyUiClient](ComfyUi/ComfyUiClient.cs), [PromptResponseParser](ComfyUi/PromptResponseParser.cs), [HistoryParser](ComfyUi/HistoryParser.cs), [SystemStatsParser](ComfyUi/SystemStatsParser.cs), [HistoryEntry](ComfyUi/HistoryEntry.cs) |
+| `ComfyUi/` | Call ComfyUI's HTTP API, parse its responses, and set a workflow's seed | [ComfyUiClient](ComfyUi/ComfyUiClient.cs), [IComfyUiClient](ComfyUi/IComfyUiClient.cs), [PromptResponseParser](ComfyUi/PromptResponseParser.cs), [HistoryParser](ComfyUi/HistoryParser.cs), [SystemStatsParser](ComfyUi/SystemStatsParser.cs), [HistoryEntry](ComfyUi/HistoryEntry.cs), [WorkflowSeed](ComfyUi/WorkflowSeed.cs), [TextToImageWorkflow](ComfyUi/TextToImageWorkflow.cs) |
 | `ComfyUi/Workflows/` | API-format workflow graphs, copied to the build output | [text-to-image.json](ComfyUi/Workflows/text-to-image.json) |
-| `Gpu/` | Parse GPU Adapter Memory counter instance names, read the counters on Windows, and choose the adapter in use | [GpuMemoryReader](Gpu/GpuMemoryReader.cs), [GpuAdapterSelector](Gpu/GpuAdapterSelector.cs), [IGpuCounterSource](Gpu/IGpuCounterSource.cs), [WindowsGpuCounterSource](Gpu/WindowsGpuCounterSource.cs), [GpuCounterSources](Gpu/GpuCounterSources.cs), [GpuCounterInstanceName](Gpu/GpuCounterInstanceName.cs), [GpuLuid](Gpu/GpuLuid.cs), [GpuCounterDataException](Gpu/GpuCounterDataException.cs) |
-| `LmStudio/` | Load, list, and unload models through the `lms` CLI, and parse `lms ps --json` | [LmStudioController](LmStudio/LmStudioController.cs), [LmStudioOptions](LmStudio/LmStudioOptions.cs), [LmsPsParser](LmStudio/LmsPsParser.cs), [LmStudioCommandException](LmStudio/LmStudioCommandException.cs) |
+| `Gpu/` | Parse GPU Adapter Memory counter instance names, read the counters on Windows, and choose the adapter in use | [GpuMemoryReader](Gpu/GpuMemoryReader.cs), [IGpuMemoryReader](Gpu/IGpuMemoryReader.cs), [GpuAdapterSelector](Gpu/GpuAdapterSelector.cs), [IGpuCounterSource](Gpu/IGpuCounterSource.cs), [WindowsGpuCounterSource](Gpu/WindowsGpuCounterSource.cs), [GpuCounterSources](Gpu/GpuCounterSources.cs), [GpuCounterInstanceName](Gpu/GpuCounterInstanceName.cs), [GpuLuid](Gpu/GpuLuid.cs), [GpuCounterDataException](Gpu/GpuCounterDataException.cs) |
+| `LmStudio/` | Load, list, and unload models through the `lms` CLI, and parse `lms ps --json` | [LmStudioController](LmStudio/LmStudioController.cs), [ILmStudioController](LmStudio/ILmStudioController.cs), [LmStudioOptions](LmStudio/LmStudioOptions.cs), [LmsPsParser](LmStudio/LmsPsParser.cs), [LmStudioCommandException](LmStudio/LmStudioCommandException.cs) |
 | `Processes/` | Run an external process with a timeout, behind an interface | [IProcessRunner](Processes/IProcessRunner.cs), [SystemProcessRunner](Processes/SystemProcessRunner.cs), [ProcessResult](Processes/ProcessResult.cs) |
 | `SystemMemory/` | Read total and available physical memory on Windows, behind an interface | [SystemMemoryReading](SystemMemory/SystemMemoryReading.cs), [ISystemMemoryReader](SystemMemory/ISystemMemoryReader.cs), [WindowsSystemMemoryReader](SystemMemory/WindowsSystemMemoryReader.cs), [SystemMemoryReaders](SystemMemory/SystemMemoryReaders.cs) |
 | `Units/` | Byte and binary GB conversion and formatting | [ByteUnits](Units/ByteUnits.cs) |
@@ -74,7 +79,22 @@ ignored. `GpuDevice` also shows its VRAM in GB, for display only.
 **Workflow graph.** [text-to-image.json](ComfyUi/Workflows/text-to-image.json) is the API-format
 graph read from the metadata of a PNG that ComfyUI saved, re-indented with two spaces. It has 20
 nodes. It names model files but contains none. Its prompt text was confirmed in scope by the
-project owner.
+project owner. `TextToImageWorkflow` names the file, the seed node `92` (class `SeedNode`), and
+its `seed` input. The KSampler, node `90:76`, reads its seed through a link to node `92`.
+
+**Seed.** `WorkflowSeed.Set` parses a graph, replaces one input of one node with a seed written as
+plain digits, and returns the graph as JSON text. Every other part of the graph stays equal as
+JSON. Node ids and input names match exactly, and ids may contain a colon. A missing node, a node
+without an `inputs` object, a missing input, and an input that is not a number literal (a link
+array, a string, a boolean, or null) each fail with their own message, naming `workflowJson`. Any
+seed from 0 up is accepted, because the project stores seeds as a signed 64-bit value. Whether
+ComfyUI answers an unchanged graph from a cache is not verified. Giving each submission its own
+seed means no result depends on that answer.
+
+**Test seams.** `IComfyUiClient`, `ILmStudioController`, and `IGpuMemoryReader` declare the same
+public methods as `ComfyUiClient`, `LmStudioController`, and `GpuMemoryReader`, which implement
+them. Each member has a one-sentence summary; the detailed docs stay on the classes. They let code
+that calls the three classes be tested with fakes.
 
 **GPU counters.** `GpuCounterInstanceName` parses names such as
 `luid_0x00000000_0x00017eb1_phys_0` into an adapter LUID and a physical index. One adapter can
@@ -136,7 +156,8 @@ nothing here names a Harness type.
 | Binary GB (1024^3) | The limits were read from Task Manager, which labels binary units "GB". Decimal GB would put every limit about 7% off. | Anyone used to decimal GB (10^9) has to know these numbers are binary. |
 | Parsers take strings, not HTTP responses or counter objects | They can be tested against a saved fixture, with no ComfyUI, LM Studio, or GPU. | The client reads each body into a string before parsing it. The counter read lives in `WindowsGpuCounterSource`, which turns counter objects into plain name and value pairs first. |
 | The caller owns the `HttpClient` | The caller picks the address and the lifetime (for example through `IHttpClientFactory`), and tests pass one built on a fake handler. | Every caller must set `BaseAddress` before the first call. |
-| No interface for the client yet | There is one implementation, and a fake `HttpMessageHandler` tests it at the HTTP seam. | Code that uses the client can't swap in a stub without a fake handler. |
+| Interfaces for the client, the controller, and the GPU reader, as test seams | Code that calls them can be tested with fakes. The classes themselves are still tested at their own seams (fake HTTP handler, fake process runner, fake counter source). | Each interface must change with its class. `InterfaceSurfaceTests` fails until the class's public methods and the interface's methods match. |
+| The seed setter refuses an input that is not a number literal | Replacing a link array with a number would silently rewire the graph, and an absent input means the graph is not the expected one. | A graph whose seed is a link must be edited by hand before it can be used. |
 | Completion is detected by polling `GET /history/{prompt_id}` | It uses the same plain HTTP calls as everything else and is tested with the same fake handler. | ComfyUI's documentation shows the WebSocket for detecting completion and does not describe polling `/history`. Polling relies on what one capture showed: an empty object until the job finished, then a complete entry. |
 | HTTP 400 from `/prompt` gets its own exception | ComfyUI validates the whole graph before queueing, and its 400 body names the node and the input. A typed exception keeps "the graph is wrong" apart from "the server failed". | A caller that treats every failure alike has to catch several exception types. |
 | The workflow is re-serialized with `JsonNode` before sending | It is checked to be a JSON object before any request, and `JsonNode` keeps the raw text of each number, so a large seed is not rounded. | The body is rebuilt rather than sent byte for byte, so its whitespace differs from the input. |
@@ -196,8 +217,7 @@ in [CLAUDE.md](../../CLAUDE.md).
 
 Nothing in this list exists today.
 
-- Any caller of the ComfyUI client.
-- Setting a new seed in the workflow graph.
+- Any caller of the ComfyUI client or the seed setter.
 - Any caller of the GPU memory or system memory reader.
 - Readers for Linux or any other operating system besides Windows.
 - Any caller of the LM Studio controller.

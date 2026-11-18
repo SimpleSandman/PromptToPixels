@@ -5,7 +5,7 @@ namespace PromptToPixels.Harness.Measurements;
 /// so it is recorded with the results.
 /// </summary>
 /// <remarks>
-/// This slice only defines the record. Writing it next to the CSV comes in a later slice.
+/// <see cref="RunSummaryWriter"/> writes it into the run's JSON summary, the file that sits next to the CSV.
 /// </remarks>
 /// <param name="DriverVersion">GPU driver version.</param>
 /// <param name="ComfyUiVersion">ComfyUI version, as reported by /system_stats.</param>
@@ -21,4 +21,11 @@ public sealed record RunMetadata(
     string LlmRuntime,
     string LlmRuntimeVersion,
     string ModelKey,
-    int ContextLength);
+    int ContextLength)
+{
+    /// <summary>
+    /// The value a text field holds when it was not collected. A fixed text, so a reader can tell "not recorded" apart
+    /// from an empty value or a real version string.
+    /// </summary>
+    public const string NotRecorded = "not recorded";
+}

@@ -7,9 +7,10 @@ namespace PromptToPixels.Integrations.Gpu;
 /// <remarks>
 /// Nothing is cached between calls, so every <see cref="Read"/> reflects the counters at that moment. The counters come
 /// from an <see cref="IGpuCounterSource"/>, so this class is tested with a fake source on any operating system. Use
-/// <see cref="GpuCounterSources.CreateForCurrentPlatform"/> for the real one.
+/// <see cref="GpuCounterSources.CreateForCurrentPlatform"/> for the real one. It implements
+/// <see cref="IGpuMemoryReader"/>, the test seam for code that calls it.
 /// </remarks>
-public sealed class GpuMemoryReader
+public sealed class GpuMemoryReader : IGpuMemoryReader
 {
     /// <summary>
     /// The default floor, 256 MiB. An adapter whose dedicated usage is not above it does not count as in use.

@@ -15,9 +15,10 @@ namespace PromptToPixels.Integrations.ComfyUi;
 /// and decides its lifetime (for example through IHttpClientFactory). This class only sends relative URIs and never
 /// disposes it. Response bodies go to the string parsers (<see cref="PromptResponseParser"/>,
 /// <see cref="HistoryParser"/>, <see cref="SystemStatsParser"/>), so all JSON handling is tested without HTTP, and
-/// this class is tested with a fake message handler.
+/// this class is tested with a fake message handler. It implements <see cref="IComfyUiClient"/>, the test seam for code
+/// that calls it.
 /// </remarks>
-public sealed class ComfyUiClient
+public sealed class ComfyUiClient : IComfyUiClient
 {
     // Relative URIs, resolved against the caller's BaseAddress. Built once because they never change.
     private static readonly Uri PromptUri = new("prompt", UriKind.Relative);

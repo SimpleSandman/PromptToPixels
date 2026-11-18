@@ -5,8 +5,8 @@ namespace PromptToPixels.Harness.Thresholds;
 /// </summary>
 /// <remarks>
 /// Each property is nullable because a run can fail before it reaches a step. A null reading is
-/// reported as "not measured", never treated as a pass. A later slice maps <c>MeasurementRow</c>s
-/// onto this record. Keeping it separate means the rules don't depend on step names.
+/// reported as "not measured", never treated as a pass. <see cref="RoundTrip.RoundTripReadingsMapper"/> maps
+/// <c>MeasurementRow</c>s onto this record. Keeping it separate means the rules don't depend on step names.
 /// A reading that is present is never negative. Setting one below zero, in an object initializer or a
 /// <c>with</c> expression, throws <see cref="ArgumentOutOfRangeException"/> naming the property. A negative
 /// reading is a measuring bug, not a failed rule, so it is rejected here, and the evaluator only compares
