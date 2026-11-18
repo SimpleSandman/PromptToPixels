@@ -1,14 +1,20 @@
 # PromptToPixels.Harness
 
-A class library of building blocks for a harness that will measure GPU memory and timing when an
-LLM and ComfyUI image generation share one GPU. Nothing measures anything yet: the library formats,
-checks, and writes values that later code will collect. Parsing ComfyUI and GPU counter data, and the byte
-and GB conversions, live in [PromptToPixels.Integrations](../PromptToPixels.Integrations/README.md),
-which this project references. Today nothing calls it except its tests in
-[PromptToPixels.Harness.Tests](../../tests/PromptToPixels.Harness.Tests/README.md).
+A class library that measures GPU memory and timing when an LLM and ComfyUI image generation share
+one GPU. It drives one round trip (two image generations, a free, an LLM load, and an eject),
+samples memory after each step, checks the rows against limits, and writes them to files. The
+ComfyUI and LM Studio clients, the memory readers, and the byte and GB conversions live in
+[PromptToPixels.Integrations](../PromptToPixels.Integrations/README.md), which this project
+references. Its only callers are its tests in
+[PromptToPixels.Harness.Tests](../../tests/PromptToPixels.Harness.Tests/README.md). One of them, the
+Benchmark test, runs the round trip on the real machine, and only when started by hand.
 
 ## Status
 
+- Runs one round trip through four interfaces, a `TimeProvider`, and a delay function, and returns
+  the rows and how the run ended. It is tested with fakes and a fake clock. No result of a real run
+  is recorded in the repository.
+- Builds a run's pass/fail summary from its rows, its error, and the limits.
 - Writes measurement rows as CSV with the same numbers, quoting, and line endings on any machine.
 - Writes a run summary (run id, start time, software stack, limits, result) as fixed-layout JSON.
 - Writes one run's CSV and JSON into a folder, named by run id, and never overwrites a file.
@@ -26,7 +32,7 @@ which this project references. Today nothing calls it except its tests in
 | Folder | Responsibility | Key types |
 |---|---|---|
 | `Measurements/` | One memory sample per step, CSV output, the run metadata record, and the JSON run summary | [MeasurementRow](Measurements/MeasurementRow.cs), [CsvMeasurementWriter](Measurements/CsvMeasurementWriter.cs), [RunMetadata](Measurements/RunMetadata.cs), [RunSummary](Measurements/RunSummary.cs), [RunSummaryWriter](Measurements/RunSummaryWriter.cs) |
-| `RoundTrip/` | Pieces of a round-trip run: step names, rows to readings, run ids, the repository root, and a run's output files | [RoundTripSteps](RoundTrip/RoundTripSteps.cs), [RoundTripReadingsMapper](RoundTrip/RoundTripReadingsMapper.cs), [RunId](RoundTrip/RunId.cs), [RepositoryRoot](RoundTrip/RepositoryRoot.cs), [RunFileWriter](RoundTrip/RunFileWriter.cs), [RunFiles](RoundTrip/RunFiles.cs) |
+| `RoundTrip/` | The round-trip runner with its options, result, and verdict, and its pieces: step names, rows to readings, run ids, the repository root, and a run's output files | [RoundTripRunner](RoundTrip/RoundTripRunner.cs), [RoundTripOptions](RoundTrip/RoundTripOptions.cs), [RoundTripResult](RoundTrip/RoundTripResult.cs), [RoundTripVerdict](RoundTrip/RoundTripVerdict.cs), [RoundTripSteps](RoundTrip/RoundTripSteps.cs), [RoundTripReadingsMapper](RoundTrip/RoundTripReadingsMapper.cs), [RunId](RoundTrip/RunId.cs), [RepositoryRoot](RoundTrip/RepositoryRoot.cs), [RunFileWriter](RoundTrip/RunFileWriter.cs), [RunFiles](RoundTrip/RunFiles.cs) |
 | `Thresholds/` | Pass/fail rules for one run | [ThresholdEvaluator](Thresholds/ThresholdEvaluator.cs), [HarnessReadings](Thresholds/HarnessReadings.cs), [HarnessThresholds](Thresholds/HarnessThresholds.cs), [ThresholdRule](Thresholds/ThresholdRule.cs), [ThresholdViolation](Thresholds/ThresholdViolation.cs) |
 
 [NonNegative.cs](NonNegative.cs) sits at the project root, outside the folders. It is the internal
@@ -39,8 +45,42 @@ shows up only at the edges. The default limits are written in GB and converted o
 `ByteUnits.FromGb`. CSV columns and messages show bytes as GB with three decimals. `ByteUnits`
 lives in Integrations, and its README explains why "GB" means binary GB (1024^3 bytes).
 
-**Inputs.** The parsers for ComfyUI's `/system_stats` and the GPU counter instance names are in
-Integrations. Nothing here calls them yet.
+**Inputs.** The runner reaches ComfyUI, LM Studio, GPU memory, and system RAM only through
+`IComfyUiClient`, `ILmStudioController`, `IGpuMemoryReader`, and `ISystemMemoryReader` from
+Integrations. Time comes from a `TimeProvider`, and waiting from a delay function the caller passes.
+
+**Round trip.** `RoundTripRunner.RunAsync` checks its options, reads the clock once for the start
+time and the run id, builds two graphs with `WorkflowSeed.Set` (seeds: the start time in Unix
+milliseconds, and that plus one), and then runs eight steps:
+
+1. Sample: `start`.
+2. Unload every LLM, free ComfyUI's memory, wait, sample: `baseline`.
+3. Submit the first graph, wait for it, sample: `generate_cold`.
+4. The same with the second graph: `generate_warm`.
+5. Free ComfyUI's memory, wait, sample: `after_free`.
+6. Capacity check: if dedicated memory in that row is over its limit, the run ends here with
+   `LlmLoadSkipped` set. That is not an error.
+7. Load the LLM, sample at once: `llm_loaded`.
+8. Unload every LLM, wait, sample: `llm_ejected`.
+
+A sample reads the clock, then GPU memory, system RAM, and ComfyUI's stats, in that order. The
+stats must list exactly one device. The first sample's stats also give the ComfyUI and PyTorch
+versions for the stack. A generation's elapsed time runs from before the submit to after the wait.
+For `after_free` and `llm_ejected` it covers the free or unload call only, not the wait. For
+`llm_loaded` it is the duration the load call returned.
+
+**Failures.** Bad options throw before anything is called. From the first sample on, any
+exception, a cancellation included, ends the run and comes back in `RoundTripResult.Error` with the
+rows finished so far. The runner then unloads every LLM once, with `CancellationToken.None`. If
+that unload fails too, its exception goes into `CleanupError`.
+
+**Verdict.** `RoundTripVerdict.Summarize` maps a result's rows, evaluates them, and builds the
+`RunSummary`. A run passes only with no error and no violation. Of an error, the summary keeps the
+type name only.
+
+**Time values.** The defaults in `RoundTripOptions` are choices, not measurements. The 250 ms poll
+interval is a chosen value. The 2 s settle wait and the 120 s generation timeout are guesses to
+tune after real runs.
 
 **Outputs.** Each sample is a `MeasurementRow`: run id, iteration, step name, timestamp, dedicated
 VRAM, shared GPU memory, system RAM, free-text notes, and two optional values (ComfyUI's free VRAM
@@ -116,15 +156,22 @@ The result has no trailing separator unless it is a filesystem root.
 | `RepositoryRoot` takes the file check as a function | It is tested on plain path strings, with no disk, on any OS. | The caller must pass `File.Exists`. |
 | Thresholds are an init-only record with a `Default` | A run can override one limit with `with` and keep the rest. | The defaults live in code. There is no config file, so changing one means a rebuild. |
 | Negative readings are rejected in the records, not in `ThresholdEvaluator` | A negative reading is a measuring bug, not a failed rule, so it fails where it is created, naming the property. The evaluator computes negative differences on purpose (shared memory that shrank, an eject below the baseline), so a sign check there would mix input validation into the rules. | A negative reading throws instead of showing up in the violation list next to the other problems. The explicit properties on `MeasurementRow` also move its six checked fields to the end of `ToString()`, which nothing depends on. |
+| The runner takes time from a `TimeProvider` and waits through a delay function | Tests use a fake clock that each fake moves by a fixed amount, so every timestamp and elapsed time is an exact number and no test waits. | The caller has to pass `TimeProvider.System` and a function that calls `Task.Delay`. |
+| A failed run returns its error instead of throwing | The rows measured before the failure can still be written to the run's files. | A caller that never looks at `Error` sees no failure. `RoundTripVerdict` looks at it. |
+| The unload after a failed run uses `CancellationToken.None` | The run's own token may be what ended the run, and a cancelled token would stop the cleanup as well. | The caller cannot cancel that one unload. |
+| The run ends before the LLM load when dedicated memory after the free is over its limit | The LLM is not loaded when dedicated memory is already over its limit. The check uses the same mapper and evaluator as the verdict, so the limit means the same in both places. | Such a run has five rows, and the four rules that need the later rows report "not measured". |
+| Seeds come from the start time | The two submissions of a run, and two runs, get different seeds without a random source, so a test knows both seeds in advance. | Two runs started in the same millisecond would use the same seeds. |
+| The summary keeps only the type name of an error | The summary file never holds an exception message or a stack trace. | The file alone does not say what went wrong. The exception itself is only in `RoundTripResult`. |
 
 ## Dependencies
 
 - Project references: [PromptToPixels.Integrations](../PromptToPixels.Integrations/README.md), for
+  the four interfaces the runner drives, `WorkflowSeed` and `TextToImageWorkflow` for the seeds, and
   `ByteUnits`, which `CsvMeasurementWriter`, `HarnessThresholds`, and `ThresholdEvaluator` use to
   convert between bytes and binary GB.
 - NuGet packages: no direct package reference. `System.Diagnostics.PerformanceCounter` arrives through `PromptToPixels.Integrations`.
-- Everything else ships with .NET: `System.Text.Json` for the run summary, and the
-  `[GeneratedRegex]` source generator for the run id check.
+- Everything else ships with .NET: `System.Text.Json` for the run summary, the `[GeneratedRegex]`
+  source generator for the run id check, and `TimeProvider` for the runner's clock.
 - Targets `net10.0` with nullable reference types and implicit usings on. The SDK is pinned in
   [global.json](../../global.json).
 
@@ -145,6 +192,10 @@ The tests are described in the
 
 Nothing in this list exists today.
 
-- A runner. Nothing here starts ComfyUI or an LLM runtime, loads or ejects models, or times a step.
-- Collecting `RunMetadata` values. Nothing fills the stack fields, and outside the tests nothing
-  calls `RunFileWriter`, `RunSummaryWriter`, `RoundTripReadingsMapper`, or `RepositoryRoot`.
+- A program or command that runs a round trip. Outside the test project nothing creates a
+  `RoundTripRunner` or calls `RunFileWriter` or `RepositoryRoot`.
+- More than one iteration in a run. The runner writes iteration 1 on every row.
+- Collecting the driver and LLM runtime values of `RunMetadata`. The runner fills only the ComfyUI
+  and PyTorch versions. The caller supplies the rest.
+- Time values based on measurements. The settle wait and the generation timeout are guesses.
+- A recorded result. No result of a real run is in the repository.
