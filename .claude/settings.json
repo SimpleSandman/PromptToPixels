@@ -42,6 +42,8 @@
       "Bash(npm install*)",
       "Bash(pip install*)",
       "Bash(lms *)",
+      "Bash(*run-gpu-handoff-benchmark*)",
+      "Bash(*PROMPTTOPIXELS_RUN_BENCHMARK*)",
       "PowerShell(git commit*)",
       "PowerShell(git push*)",
       "PowerShell(git merge*)",
@@ -70,7 +72,9 @@
       "PowerShell(winget *)",
       "PowerShell(npm install*)",
       "PowerShell(pip install*)",
-      "PowerShell(lms *)"
+      "PowerShell(lms *)",
+      "PowerShell(*run-gpu-handoff-benchmark*)",
+      "PowerShell(*PROMPTTOPIXELS_RUN_BENCHMARK*)"
     ],
     "deny": [
       "Bash(git push --force*)",

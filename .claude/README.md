@@ -14,6 +14,7 @@
 | Ask | Docker removals, `docker compose down` | Containers and volumes may hold local database state |
 | Ask | `dotnet add`, `dotnet tool`, `winget`, `npm install`, `pip install` | Installing packages or tools |
 | Ask | `lms` | Starting, stopping, or loading models in LM Studio |
+| Ask | any command that names `run-gpu-handoff-benchmark` or `PROMPTTOPIXELS_RUN_BENCHMARK` | The hand script and the opt-in variable start the real GPU round trip, which the user runs by hand (`CLAUDE.md`). The `dotnet test` allow rule stays, because the Benchmark test skips itself unless that variable is exactly `1` |
 | Deny | force push | Never rewrite remote history |
 | Deny | `dotnet user-secrets` | Secrets are set and read by the user only |
 | Deny | reading `.env` files | Secrets do not belong in the repo |
@@ -26,4 +27,5 @@
 - **PowerShell allow rules may still prompt.** Several open reports describe allow-listed PowerShell commands prompting anyway. That costs convenience, not safety.
 - **Accept edits mode approves more than edits.** Claude Code's docs list `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, and `sed` as running without a prompt in that mode for paths in the working folder, and `Set-Content`, `Add-Content`, `Clear-Content`, and `Remove-Item` in PowerShell. An ask rule prompts in every mode, which is why `sed`, `rmdir`, and the three cmdlets are in the ask list. `mkdir`, `touch`, `mv`, and `cp` have no rule here.
 - **The desktop app can start a session in another mode.** Claude Code's docs say the desktop app remembers the mode last picked for a folder, except Plan, and opens new sessions there in that mode ahead of `defaultMode`. On 2026-11-17 a new session in this repo opened in Accept edits. So the user sets Plan before pasting a task, and `CLAUDE.md` tells the agent to propose a plan before changing any file. Neither is enforced.
+- **The two benchmark ask rules are not proven by a test.** In Manual and Accept edits modes a command that runs the hand script or sets the variable prompts anyway, so a prompt there does not show that the rule matched. Claude Code's docs do not describe how a PowerShell assignment such as `$env:NAME = '1'` is matched. The rules also prompt for a read-only shell command that names either one.
 - **Path rules here are relative to the current directory.** Claude Code's docs say a `./path` rule is relative to the session's current directory, a `/path` rule in this file is relative to the project root, and Windows paths are converted to POSIX form before matching. The three path rules use `./`. Unverified: whether `Read(./.env)` also matches a `.env` file in a subfolder.
