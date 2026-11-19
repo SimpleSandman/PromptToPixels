@@ -27,6 +27,7 @@ Start every task by proposing a plan. Do not create, edit, or delete any file un
 9. Every project folder (any folder with a .csproj) has a README.md written with the `project-readme` skill. Update it in the same change whenever the project's behavior, structure, or dependencies change.
 10. Windows-only APIs live in classes marked `[SupportedOSPlatform("windows")]`, behind an interface. Outside tests, only a factory that checks `OperatingSystem.IsWindows()` creates them. CA1416 is a build error (`.editorconfig`). Never suppress it or change its severity.
 11. State a fact about an external system (ComfyUI, LM Studio, Windows, a NuGet package, the SDK) in a comment or README only when the task's facts list gives it or a command you ran in this session shows it. Keep what was observed and the reason for a design in separate sentences. Quote every other such sentence in your report so it can be checked.
+12. Do not open or search anything under a `bin` or `obj` folder. They hold build output, and files there contain local paths. To see which packages a project resolves, run `dotnet package list --project <path to the csproj> --include-transitive --no-restore` and take only package names and versions from its output.
 
 ## Decisions
 

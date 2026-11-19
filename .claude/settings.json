@@ -5,6 +5,7 @@
       "Bash(dotnet build*)",
       "Bash(dotnet test*)",
       "Bash(dotnet restore*)",
+      "Bash(dotnet package list *)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
@@ -12,6 +13,7 @@
       "PowerShell(dotnet build*)",
       "PowerShell(dotnet test*)",
       "PowerShell(dotnet restore*)",
+      "PowerShell(dotnet package list *)",
       "PowerShell(git status*)",
       "PowerShell(git diff*)",
       "PowerShell(git log*)",
@@ -85,6 +87,8 @@
       "PowerShell(dotnet user-secrets*)",
       "Read(./.env)",
       "Read(./.env.*)",
+      "Read(**/bin/**)",
+      "Read(**/obj/**)",
       "Edit(./.claude/settings.json)"
     ]
   }
