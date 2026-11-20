@@ -85,8 +85,8 @@
       "PowerShell(git push --force*)",
       "PowerShell(git push -f*)",
       "PowerShell(dotnet user-secrets*)",
-      "Read(./.env)",
-      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
       "Read(**/bin/**)",
       "Read(**/obj/**)",
       "Edit(./.claude/settings.json)"
