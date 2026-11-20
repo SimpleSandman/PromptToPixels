@@ -491,3 +491,6 @@ CLAUDE.local.md
 *.safetensors
 *.gguf
 *.ckpt
+
+# dotenv variants can hold secrets too (the template above ignores only .env)
+.env.*
