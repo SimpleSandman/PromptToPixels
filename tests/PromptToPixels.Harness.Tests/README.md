@@ -26,8 +26,8 @@ The filter above leaves it out of the everyday run, and it skips itself unless i
 with the environment variable `PROMPTTOPIXELS_RUN_BENCHMARK` at exactly `1`. Only the hand script
 [scripts/run-gpu-handoff-benchmark.ps1](../../scripts/run-gpu-handoff-benchmark.ps1) sets that
 variable. The script is run by hand, never by the everyday command. A run writes one CSV file and
-one JSON file to `artifacts/harness` under the repository root. No result of a real run is recorded
-in the repository.
+one JSON file to `artifacts/harness` under the repository root, which git ignores. Four real runs
+were copied by hand to [measurements/gpu-handoff](../../measurements/gpu-handoff/README.md).
 
 Observed on 2026-11-18 on Windows, in the runs made while this test was added: with the filter
 above, the Benchmark test showed neither in the total nor in the skipped list.
@@ -135,8 +135,8 @@ ComfyUI fixtures are described in the
 
 These gaps exist today. Nothing in this list is tested.
 
-- The body of the Benchmark test never runs in the everyday run, and no result of a real run is
-  recorded in the repository.
+- The body of the Benchmark test never runs in the everyday run. Its only record is the four real
+  runs in [measurements/gpu-handoff](../../measurements/gpu-handoff/README.md).
 - That `RoundTripRunner` reads the clock exactly once for the start time and the run id is not
   tested. Only the resulting values are.
 - Which check wins when several options of a run are bad at once is not tested.

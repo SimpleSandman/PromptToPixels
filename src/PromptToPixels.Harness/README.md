@@ -12,8 +12,8 @@ Benchmark test, runs the round trip on the real machine, and only when started b
 ## Status
 
 - Runs one round trip through four interfaces, a `TimeProvider`, and a delay function, and returns
-  the rows and how the run ended. It is tested with fakes and a fake clock. No result of a real run
-  is recorded in the repository.
+  the rows and how the run ended. It is tested with fakes and a fake clock. Four real runs are
+  recorded in [measurements/gpu-handoff](../../measurements/gpu-handoff/README.md).
 - Builds a run's pass/fail summary from its rows, its error, and the limits.
 - Writes measurement rows as CSV with the same numbers, quoting, and line endings on any machine.
 - Writes a run summary (run id, start time, software stack, limits, result) as fixed-layout JSON.
@@ -198,4 +198,3 @@ Nothing in this list exists today.
 - Collecting the driver and LLM runtime values of `RunMetadata`. The runner fills only the ComfyUI
   and PyTorch versions. The caller supplies the rest.
 - Time values based on measurements. The settle wait and the generation timeout are guesses.
-- A recorded result. No result of a real run is in the repository.
