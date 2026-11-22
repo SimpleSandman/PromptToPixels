@@ -1,4 +1,5 @@
 {
+  "autoMemoryEnabled": false,
   "permissions": {
     "defaultMode": "plan",
     "allow": [
@@ -20,6 +21,8 @@
       "PowerShell(git switch -c*)"
     ],
     "ask": [
+      "Edit(**/CLAUDE.md)",
+      "Edit(**/CLAUDE.local.md)",
       "Bash(git commit*)",
       "Bash(git push*)",
       "Bash(git merge*)",
@@ -39,6 +42,10 @@
       "Bash(docker system prune*)",
       "Bash(docker compose down*)",
       "Bash(dotnet add*)",
+      "Bash(dotnet remove *)",
+      "Bash(dotnet package add *)",
+      "Bash(dotnet package remove *)",
+      "Bash(dotnet package update *)",
       "Bash(dotnet tool*)",
       "Bash(winget *)",
       "Bash(npm install*)",
@@ -70,6 +77,10 @@
       "PowerShell(docker system prune*)",
       "PowerShell(docker compose down*)",
       "PowerShell(dotnet add*)",
+      "PowerShell(dotnet remove *)",
+      "PowerShell(dotnet package add *)",
+      "PowerShell(dotnet package remove *)",
+      "PowerShell(dotnet package update *)",
       "PowerShell(dotnet tool*)",
       "PowerShell(winget *)",
       "PowerShell(npm install*)",
