@@ -17,7 +17,8 @@ changelog.
 - Explain responsibilities and decisions. Do not list every member or copy
   method signatures, because they drift. Link to files with relative paths.
 - Every design decision gets its reason and its tradeoff in a sentence or two.
-- Keep it under about 150 lines. Short sentences, plain words, no em dashes.
+- Keep it under about 150 lines, or about 250 where the project covers
+  several subsystems. Short sentences, plain words, no em dashes.
 - No secrets, no local machine paths or usernames, and no employment
   details.
 - Respect the content scope in CLAUDE.md. No image prompts or sample outputs.
