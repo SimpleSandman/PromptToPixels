@@ -35,6 +35,7 @@ comes from a command that ran in this session.
    list does not give, quoted, with what it rests on. Write "none" if there are none.
 9. **Outside the repo.** What you put in your session scratchpad, or "scratchpad not
    used". Any file you read outside the repo, or "no reads outside the repo".
+   The plan file, if plan mode wrote one, by its shortened location (see the rules).
 10. **Not verified.** Anything you could not run or check, and the statements you are
     least sure of.
 11. **Task extras.** Any further items the task asks for in its report.
@@ -44,5 +45,10 @@ comes from a command that ran in this session.
 - Report only what ran in this session. Never copy a count from the task or from an
   earlier session.
 - Do not run `git add`, including `git add -N`, to make the diff output fuller.
+- Write no local path in the report. In every path, also inside quoted command
+  output, replace the part before the repository folder with `<repo>` and the user
+  profile folder with `<user profile>`. A plan file is
+  `<user profile>\.claude\plans\<file name>`. This rule comes before "exactly as
+  run" in item 3.
 - Do not ask whether to commit and do not offer to. The report is the last thing you
   write.
