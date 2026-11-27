@@ -1,0 +1,116 @@
+# PromptToPixels.Domain.Tests
+
+Unit tests for [PromptToPixels.Domain](../../src/PromptToPixels.Domain/README.md). Every test is
+deterministic and runs in process, with no clock, file, network, GPU, or other system. They drive
+the job only through its public members. No test here is in the Benchmark category.
+
+## How to run
+
+From the repository root, the everyday run of every test project:
+
+```shell
+dotnet test --filter-not-trait "Category=Benchmark"
+```
+
+Only this project:
+
+```shell
+dotnet test --project tests/PromptToPixels.Domain.Tests/PromptToPixels.Domain.Tests.csproj --filter-not-trait "Category=Benchmark"
+```
+
+The `Benchmark` category is for tests that load and unload models on the real GPU. This project
+has none, so the filter leaves its count unchanged, and the command stays the same as for the other
+projects. The filter syntax and the Benchmark guard are described in the
+[Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
+
+Observed on 2026-11-27 on Windows: 142 tests, all passed, none skipped.
+
+## What is covered
+
+| Test class | Covers | Notable cases |
+|---|---|---|
+| [JobCreateTests](Jobs/JobCreateTests.cs) | `Job.Create` | The values of a new job and no entries. A time at +02:00 is stored at offset zero. The id has version 7, and its first 12 hex digits are the creation time in Unix milliseconds. Two jobs from the same values get different ids. Three pending stages with sequences 1 to 3. A null original prompt or workflow name, and seeds of -1 and `long.MinValue`, each throw naming the parameter. Seeds of 0 and `long.MaxValue`, an empty or 5,000 character prompt, and an unknown workflow name are accepted. One millisecond before the Unix epoch throws naming `createdAt`, and the epoch itself is accepted. |
+| [StageAttemptLimitsTests](Jobs/StageAttemptLimitsTests.cs) | `StageAttemptLimits` | Each constant is 2, written as a literal, and `For` returns it. An undefined stage type throws naming `stage`. |
+| [JobNextStageTests](Jobs/JobNextStageTests.cs) | `Job.NextStage` | Refine on a new job, Generate after Refine succeeded or was skipped, Refine again after one failure, and Caption after Generate. Null while Refine or Generate runs, and on rebuilt Succeeded, Failed, and Cancelled jobs with every stage pending. |
+| [JobStartStageTests](Jobs/JobStartStageTests.cs) | `Job.StartStage` | The first start moves the stage and the job, with two entries, the stage's first. A later start adds one entry. A second attempt counts 2, replaces the start time, and keeps the last error. Six refused starts change nothing. |
+| [JobSucceedStageTests](Jobs/JobSucceedStageTests.cs) | `Job.SucceedStage` | Refine succeeds while the job stays running. The last stage's success ends the job at the same time. Four refused successes change nothing. |
+| [JobFailStageTests](Jobs/JobFailStageTests.cs) | `Job.FailStage` | A first failure of each stage sends it back to pending. A second failure fails Generate and the job, skips Refine, and skips Caption, which ends the job as Succeeded. A second error text replaces the first and never reaches a message. A stage that is not running, and a null, empty, or blank error naming `error`, change nothing. A rebuilt stage started past its limit has no attempts left. |
+| [JobFlagStageTests](Jobs/JobFlagStageTests.cs) | `Job.FlagStage` | A flag on the first or the second attempt fails Refine and the job, with the literal reason name as both messages, and keeps the count and the last error. After a flag nothing is next and Generate cannot start. A running Generate or Caption, and a Refine that is not running, are refused. |
+| [JobSkipStageTests](Jobs/JobSkipStageTests.cs) | `Job.SkipStage` | Refine skipped on a new job has no start time and gives two entries. Caption skipped last ends the job as Succeeded. Refine skipped after one failure keeps that attempt's count, error, and start time. Generate as the next stage, and four stages that are not next, are refused. |
+| [JobTerminalTests](Jobs/JobTerminalTests.cs) | Terminal jobs | Each of the five methods on each of Succeeded, Failed, and Cancelled throws and changes nothing. The jobs are rebuilt so that only the status can refuse the call. |
+| [JobTimeTests](Jobs/JobTimeTests.cs) | Stored offsets | Each method called with a time at +02:00 stores that instant at offset zero on the stage, the job, and the entries, and the count of such times (3 or 4) is exact. |
+| [JobRestoreTests](Jobs/JobRestoreTests.cs) | `Job.Restore` | A null snapshot. Every job value and every stage value comes back. Stages listed out of order come back in order with their own values. Times at +02:00 come back at offset zero. No entries. Clearing the passed list changes nothing. A succeeded job with a pending stage loads. Fourteen shape violations each throw exactly `ArgumentException` naming `snapshot`. A reason on a failed stage loads. A rebuilt job starts Generate, and fails on its last attempt. |
+| [JobMarkSavedTests](Jobs/JobMarkSavedTests.cs) | `Job.MarkSaved` | It sets the token and empties the list and changes nothing else. It replaces a rebuilt job's token. Later entries are kept in order. No other method changes the token. |
+| [ConcurrencyTokenTests](Jobs/ConcurrencyTokenTests.cs) | `ConcurrencyToken` | Equal values are equal by `Equals` and `==` and hash alike. Different values are not equal. |
+| [JobSurfaceTests](Jobs/JobSurfaceTests.cs) | The public surface of `Job` and `JobStage` | No public setter, no public constructor, no public `JobStage` method besides its getters, both lists are `ReadOnlyCollection<T>`, and the declared public members match a list written out by hand. |
+| [JobWholeRunTests](Jobs/JobWholeRunTests.cs) | Whole runs | Every stage succeeds: eight entries. Retries and skips: 11 entries and attempt counts 2, 2, and 0. Generate fails twice: eight entries, Caption never started, and nothing next. |
+
+## Conventions
+
+- **Names**: `Member_Condition_Expected`, for example `StartStage_FirstStart_RunsRefineAndJob`.
+  Tests that cover all five stage methods start with `EveryMethod_`, and the whole runs with
+  `WholeRun_`.
+- **Layout**: `Jobs/` here tests `Jobs/` in the source project, in the namespace
+  `PromptToPixels.Domain.Tests.Jobs`.
+- **Comments**: every test class has a summary and an "Interview angle" remark. Every test has a
+  comment that starts with "Proves". See rule 4 in [CLAUDE.md](../../CLAUDE.md).
+- **Fixed times**: [JobTestData](Jobs/JobTestData.cs) creates every job at 2026-11-26T12:00:00Z,
+  and `At(n)` is n seconds later. Outside the whole runs, arrangements use `At(1)` to `At(7)` and
+  the call under test uses `At(10)` or later, so a time taken from the wrong call fails. The whole
+  runs write their own clock times. No test reads a clock.
+- **Named states**: [JobScenario](Jobs/JobScenario.cs) names a starting state, and
+  `JobTestData.Arrange` builds it through the job's own methods. A rebuilt job (`StoredJob` and
+  `StoredStage`) is used only where the methods cannot reach the state, such as a terminal job
+  with a running stage, or where `Restore` itself is tested.
+- **"Changes nothing"**: [JobCapture](Jobs/JobCapture.cs) captures every public value of a job (its
+  own values, the eight values of each stage, the token, and each entry) as one record. Times are
+  kept as round-trip text, and the two lists compare item by item. Every refused call is checked
+  with one `Assert.Equal` between a capture before and a capture after.
+- **Exact entries**: every test of a call that succeeds compares the entries that call added
+  (`JobTestData.Added`) with a list of expected records, so the type, stage, from, to, time, and
+  message are all checked. Offsets are checked separately, in `JobTimeTests` and with round-trip
+  text.
+- **Case selection by name**: a theory that needs different code per row picks it with a switch on
+  a name, and an unknown name throws, so a typo in a row can't pass without testing anything.
+- **Boundary tests**: each shape limit is tested on both sides: a seed of -1 and 0, and the Unix
+  epoch and one millisecond before it.
+- **Literal expectations**: expected values, messages, and the attempt limit are written as
+  literals, not read from the code under test.
+- **Culture-sensitive tests**: none. The messages are built with the invariant culture, which is
+  checked by reading the code.
+
+## Fixtures
+
+None. Every value is written in the tests or in [JobTestData](Jobs/JobTestData.cs). The test data
+is an ordinary prompt, the workflow name `text-to-image`, and error texts such as
+`simulated failure`.
+
+## Toolchain
+
+- `xunit.v3` 4.0.3 runs the tests, on Microsoft Testing Platform. It is the only package
+  reference.
+- `<OutputType>Exe</OutputType>`: xUnit v3 on Microsoft Testing Platform builds the test project as
+  its own executable.
+- [global.json](../../global.json) sets `"test": { "runner": "Microsoft.Testing.Platform" }`.
+- No VSTest packages (`Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio`).
+  [CLAUDE.md](../../CLAUDE.md) explains why.
+- One project reference, to `PromptToPixels.Domain`. There is no `InternalsVisibleTo`, so the tests
+  see only the public surface.
+- Targets `net10.0` with nullable reference types and implicit usings on.
+
+## Not covered yet
+
+These gaps exist today. Nothing in this list is tested.
+
+- That the job reads no clock, creates no random value of its own, and compares no two times is
+  checked by reading the code.
+- That `ConcurrencyToken` declares no operator of its own is checked by reading the code.
+- A stage type or reason outside its enum passed to a `Job` method. The code refuses an undefined
+  stage type with `InvalidOperationException` and does not check the reason.
+- Which check wins when several inputs are bad at once.
+- The text of exception messages. Tests pin the exception type and `ParamName` only.
+- States that only `Restore` can produce beyond the ones listed above, such as a queued job with a
+  running stage, or a skip that moves a queued job to Running and then to Succeeded in one call.
+- Messages under another culture.
+- `JobCapture` has no test of its own. It relies on the compiler-made record equality and on its
+  list comparing item by item.
