@@ -34,7 +34,7 @@ public class JobSkipStageTests
         Assert.Equal(JobStatus.Running, job.Status);
         JobEvent[] expected =
         [
-            new StageStatusChanged(StageType.Refine, StageStatus.Pending, StageStatus.Skipped, At(10), "The stage was skipped without an attempt."),
+            new StageStatusChanged(StageType.Refine, StageStatus.Pending, StageStatus.Skipped, At(10), "The stage was skipped on request."),
             new JobStatusChanged(JobStatus.Queued, JobStatus.Running, At(10), "Work on the job began."),
         ];
         Assert.Equal(expected, Added(job, 0));
@@ -57,14 +57,14 @@ public class JobSkipStageTests
         Assert.Equal(At(10), job.CompletedAt);
         JobEvent[] expected =
         [
-            new StageStatusChanged(StageType.Caption, StageStatus.Pending, StageStatus.Skipped, At(10), "The stage was skipped without an attempt."),
+            new StageStatusChanged(StageType.Caption, StageStatus.Pending, StageStatus.Skipped, At(10), "The stage was skipped on request."),
             new JobStatusChanged(JobStatus.Running, JobStatus.Succeeded, At(10), "Every stage succeeded or was skipped."),
         ];
         Assert.Equal(expected, Added(job, before));
     }
 
     // Proves skipping Refine after one failed attempt keeps that attempt's count, error text, and start time, so the
-    // history of the attempt survives the skip.
+    // history of the attempt survives the skip. The entry's message is true for a stage that already made an attempt.
     [Fact]
     public void SkipStage_RefineAfterOneFailure_KeepsAttemptValues()
     {
@@ -83,7 +83,7 @@ public class JobSkipStageTests
         Assert.Equal(At(10), refine.CompletedAt);
         JobEvent[] expected =
         [
-            new StageStatusChanged(StageType.Refine, StageStatus.Pending, StageStatus.Skipped, At(10), "The stage was skipped without an attempt."),
+            new StageStatusChanged(StageType.Refine, StageStatus.Pending, StageStatus.Skipped, At(10), "The stage was skipped on request."),
         ];
         Assert.Equal(expected, Added(job, before));
     }

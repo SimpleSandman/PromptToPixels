@@ -102,7 +102,7 @@ public class JobMarkSavedTests
             new StageStatusChanged(StageType.Generate, StageStatus.Running, StageStatus.Pending, At(11), "Attempt 1 of 2 failed. The stage will run again."),
             new StageStatusChanged(StageType.Generate, StageStatus.Pending, StageStatus.Running, At(12), "Attempt 2 of 2 started."),
             new StageStatusChanged(StageType.Generate, StageStatus.Running, StageStatus.Succeeded, At(13), "The stage succeeded."),
-            new StageStatusChanged(StageType.Caption, StageStatus.Pending, StageStatus.Skipped, At(14), "The stage was skipped without an attempt."),
+            new StageStatusChanged(StageType.Caption, StageStatus.Pending, StageStatus.Skipped, At(14), "The stage was skipped on request."),
             new JobStatusChanged(JobStatus.Running, JobStatus.Succeeded, At(14), "Every stage succeeded or was skipped."),
         ];
         Assert.Equal(expected, Added(job, 0));

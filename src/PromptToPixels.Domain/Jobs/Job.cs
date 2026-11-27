@@ -453,7 +453,10 @@ public sealed class Job
         JobStage target = StageOf(stage);
 
         target.Complete(time);
-        MoveStage(target, StageStatus.Skipped, time, "The stage was skipped without an attempt.");
+
+        // A stage may reach this point after a failed attempt sent it back to Pending, so the message says only that
+        // the caller asked for the skip and says nothing about attempts.
+        MoveStage(target, StageStatus.Skipped, time, "The stage was skipped on request.");
 
         if (Status == JobStatus.Queued)
         {

@@ -84,7 +84,7 @@ public class JobWholeRunTests
             new StageStatusChanged(StageType.Generate, StageStatus.Running, StageStatus.Pending, Noon(6), "Attempt 1 of 2 failed. The stage will run again."),
             new StageStatusChanged(StageType.Generate, StageStatus.Pending, StageStatus.Running, Noon(7), "Attempt 2 of 2 started."),
             new StageStatusChanged(StageType.Generate, StageStatus.Running, StageStatus.Succeeded, Noon(8), "The stage succeeded."),
-            new StageStatusChanged(StageType.Caption, StageStatus.Pending, StageStatus.Skipped, Noon(9), "The stage was skipped without an attempt."),
+            new StageStatusChanged(StageType.Caption, StageStatus.Pending, StageStatus.Skipped, Noon(9), "The stage was skipped on request."),
             new JobStatusChanged(JobStatus.Running, JobStatus.Succeeded, Noon(9), "Every stage succeeded or was skipped."),
         ];
         Assert.Equal(expected, Added(job, 0));
