@@ -51,11 +51,12 @@ fails, and the attempt count and last error stay as they are.
 skipped. If so, the job becomes Succeeded, with the same end time.
 
 **Entries.** Once a job is built, two private methods are the only places where a status changes,
-one for a stage and one for the job, and each records its entry. So every change is logged by construction. Within one
-call, the stage's entry comes before the job's. Messages are fixed texts with the attempt count and
-limit as plain digits, and a flag's message is the name of the reason. The error text passed to
-`FailStage` never appears in a message. `PendingEvents` is a live read-only view of the job's own
-list, and `MarkSaved` empties it in place, so a caller reads the entries it needs first.
+one for a stage and one for the job, and each records its entry. So every change is logged by
+construction. Within one call, the stage's entry comes before the job's. Messages are fixed texts
+with the attempt count and limit as plain digits, and a flag's message is the name of the reason.
+The error text passed to `FailStage` never appears in a message. `PendingEvents` is a live read-only
+view of the job's own list, and `MarkSaved` empties it in place, so a caller reads the entries it
+needs first.
 
 **Times.** Every time is passed in, and every stored time is at offset zero with the same instant.
 The job never reads a clock, creates no random value of its own, and never compares two times. The
@@ -64,10 +65,9 @@ random part of the id comes from `Guid.CreateVersion7`, which fills it with rand
 **Rebuilding.** `Restore` checks shape only. It refuses a null text, token, list, or entry, a
 negative seed or attempt count, a stage list without exactly one stage of each type, and an
 out-of-scope reason on a stage that did not fail. Each problem throws `ArgumentException` naming
-`snapshot`. It does
-not compare the job status with the stage statuses, and the rebuilt job follows the same rules
-from the state it was given. It builds its own stages, so a later change to the snapshot's list
-does not reach the job.
+`snapshot`. It does not compare the job status with the stage statuses, and the rebuilt job follows
+the same rules from the state it was given. It builds its own stages, so a later change to the
+snapshot's list does not reach the job.
 
 ## Design decisions
 
