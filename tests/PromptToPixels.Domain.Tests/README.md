@@ -23,7 +23,7 @@ has none, so the filter leaves its count unchanged, and the command stays the sa
 projects. The filter syntax and the Benchmark guard are described in the
 [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-11-27 on Windows: 142 tests, all passed, none skipped.
+Observed on 2026-11-27 on Windows: 145 tests, all passed, none skipped.
 
 ## What is covered
 
@@ -44,6 +44,7 @@ Observed on 2026-11-27 on Windows: 142 tests, all passed, none skipped.
 | [ConcurrencyTokenTests](Jobs/ConcurrencyTokenTests.cs) | `ConcurrencyToken` | Equal values are equal by `Equals` and `==` and hash alike. Different values are not equal. |
 | [JobSurfaceTests](Jobs/JobSurfaceTests.cs) | The public surface of `Job` and `JobStage` | No public setter, no public constructor, no public `JobStage` method besides its getters, both lists are `ReadOnlyCollection<T>`, and the declared public members match a list written out by hand. |
 | [JobWholeRunTests](Jobs/JobWholeRunTests.cs) | Whole runs | Every stage succeeds: eight entries. Retries and skips: 11 entries and attempt counts 2, 2, and 0. Generate fails twice: eight entries, Caption never started, and nothing next. |
+| [JobCaptureTests](Jobs/JobCaptureTests.cs) | `JobCapture`, the test helper | Two captures of one job are equal and hash alike. Two jobs that differ only in the Caption stage's last error are not equal. A copy whose creation time shows the same instant at +02:00 is not equal. |
 
 ## Conventions
 
@@ -66,6 +67,8 @@ Observed on 2026-11-27 on Windows: 142 tests, all passed, none skipped.
   own values, the eight values of each stage, the token, and each entry) as one record. Times are
   kept as round-trip text, and the two lists compare item by item. Every refused call is checked
   with one `Assert.Equal` between a capture before and a capture after.
+  [JobCaptureTests](Jobs/JobCaptureTests.cs) shows that the capture tells two jobs apart, because a
+  comparison that always answered equal would let every such check pass.
 - **Exact entries**: every test of a call that succeeds compares the entries that call added
   (`JobTestData.Added`) with a list of expected records, so the type, stage, from, to, time, and
   message are all checked. Offsets are checked separately, in `JobTimeTests` and with round-trip
@@ -112,5 +115,3 @@ These gaps exist today. Nothing in this list is tested.
 - States that only `Restore` can produce beyond the ones listed above, such as a queued job with a
   running stage, or a skip that moves a queued job to Running and then to Succeeded in one call.
 - Messages under another culture.
-- `JobCapture` has no test of its own. It relies on the compiler-made record equality and on its
-  list comparing item by item.
