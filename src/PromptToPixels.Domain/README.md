@@ -2,8 +2,9 @@
 
 The domain model of a generation job: one `Job` with three stages (Refine, Generate, Caption), the
 rules that move it from Queued to a final status, the status changes it records, and the way a
-stored job becomes an object again. It is plain C# with no project reference and no package.
-Nothing calls it yet except its tests in
+stored job becomes an object again. It also holds the rules that say whether a request for a job
+is acceptable. It is plain C# with no project reference and no package. Nothing calls it yet
+except its tests in
 [PromptToPixels.Domain.Tests](../../tests/PromptToPixels.Domain.Tests/README.md).
 
 ## Status
@@ -20,12 +21,18 @@ Nothing calls it yet except its tests in
   stores a new `ConcurrencyToken` and empties that list.
 - `Job.Restore` rebuilds a job from a `JobSnapshot` and checks shape only.
 - `Cancelled` exists as a status value only. No method sets it.
+- `JobRequestValidator.Validate` checks the prompt, the seed, and the workflow name of a request
+  and returns every failure at once, each a field and a rule. It never throws for those three
+  values.
+- `RatingTagScanner.Find` finds rating tags in a text, as whole tags between separators and as
+  words anywhere.
 
 ## What is in here
 
 | Folder | Responsibility | Key types |
 |---|---|---|
 | `Jobs/` | The job aggregate, its stages, its statuses, the changes it records, and the snapshots it is rebuilt from | [Job](Jobs/Job.cs), [JobStage](Jobs/JobStage.cs), [StageAttemptLimits](Jobs/StageAttemptLimits.cs), [JobEvent](Jobs/JobEvent.cs), [JobStatusChanged](Jobs/JobStatusChanged.cs), [StageStatusChanged](Jobs/StageStatusChanged.cs), [JobSnapshot](Jobs/JobSnapshot.cs), [StageSnapshot](Jobs/StageSnapshot.cs), [ConcurrencyToken](Jobs/ConcurrencyToken.cs), and the enums [JobStatus](Jobs/JobStatus.cs), [StageStatus](Jobs/StageStatus.cs), [StageType](Jobs/StageType.cs), [OutOfScopeReason](Jobs/OutOfScopeReason.cs) |
+| `Requests/` | The rules that say whether a request for a job is acceptable, and the rating tag scan they use | [JobRequestValidator](Requests/JobRequestValidator.cs), [RatingTagScanner](Requests/RatingTagScanner.cs), [RatingTags](Requests/RatingTags.cs), [WorkflowNames](Requests/WorkflowNames.cs), [JobRequestLimits](Requests/JobRequestLimits.cs), [RequestValidationFailure](Requests/RequestValidationFailure.cs), and the enums [RequestField](Requests/RequestField.cs), [RequestRule](Requests/RequestRule.cs) |
 
 ## How it works
 
@@ -69,6 +76,27 @@ out-of-scope reason on a stage that did not fail. Each problem throws `ArgumentE
 the same rules from the state it was given. It builds its own stages, so a later change to the
 snapshot's list does not reach the job.
 
+**Request rules.** `Validate` takes a prompt, a seed, a workflow name, and the list of allowed
+names. A null, empty, or blank prompt gives `PromptMissing` and nothing else for the prompt.
+Otherwise the prompt is too long when it holds more than 2,000 `Char` values, counted before any
+trimming. It is refused when it holds the character with code zero anywhere. Only when it is not
+too long is it scanned for a rating tag. A null seed or workflow name is valid. A seed below 0 is
+out of range. A workflow name must equal an allowed name exactly, case included and not trimmed.
+The failures come in a fixed order: the prompt's, then the seed's, then the workflow name's. Only
+a null allowed list throws.
+
+**Finding a tag.** `RatingTagScanner.Find` takes a text and two lists. The text is cut into
+pieces at every comma, carriage return, line feed, `{`, `}`, and `|`. Each piece is trimmed and
+loses leading `(` or `\(`, trailing `)` or `\)`, and a trailing weight such as `:1.5`, and this
+repeats until a whole round changes nothing. A piece matches an entry of the first list when it
+then equals the entry, ignoring case. An entry of the second list is found wherever it occurs with
+no letter or digit directly beside it. The result holds the lists' own entries, whole tags first,
+each once. The validator passes `RatingTags.OutOfScope` (`sensitive`, `nsfw`, `explicit`) as whole
+tags and `RatingTags.RejectedAsWord` (`nsfw`) as words, so `safe` passes. The check finds literal
+tags only, and a rating described in ordinary words passes. The cost of `Find` can grow with the
+square of a piece's length, so a caller bounds the length of the text it passes, and the
+validator scans only a prompt within the limit.
+
 ## Design decisions
 
 | Decision | Reason | Tradeoff |
@@ -86,6 +114,21 @@ snapshot's list does not reach the job.
 | Snapshots use required members set by name | A snapshot is always written with named values, so two values of the same type cannot be swapped by position. | Writing a snapshot by hand takes more lines. |
 | The token is carried, never interpreted | It exists for a storage layer that is not built yet. | Nothing in this project checks it. |
 | `Cancelled` is a status value only | A rebuilt job can hold it, and it counts as terminal. | No method sets it yet. |
+| Validation returns a list of failures and does not throw | A caller can report every problem of a request at once. | Nothing makes a caller look at the list. |
+| A failure is a field and a rule, with no sentence and none of the client's text | The wording shown to a client belongs to the code that presents the failure, which is not built yet. | Each failure needs its sentence written there before a client sees it. |
+| The validator is separate from `Job.Create` | A limit can change later, and a job stored before the change must still load. | Nothing stops a caller from creating a job without validating the request. |
+| The prompt limit is 2,000, counted as `String.Length` counts | It is a first choice, not a measured one. | `String.Length` counts `Char` values, and one Unicode character can take more than one, so such a character uses more of the limit. |
+| A prompt with the character with code zero is refused | PostgreSQL's character types cannot store that character, and storing jobs in PostgreSQL is planned. | The storage is not built yet, so the rule comes before the need. |
+| A rating tag is matched as a whole tag | Three of the four tag names are ordinary English words, so matching words would refuse a prompt such as `a sensitive portrait of a violinist`. | Only literal tags are found. A rating described in ordinary words passes. |
+| `nsfw` is also refused as a word anywhere | It has no ordinary meaning, so refusing it as a word refuses no ordinary sentence. | A run with a letter or digit directly beside it passes. |
+| `safe` is in neither list the validator passes | It is the one rating in scope, so a client may send it. | A check that needs every tag has to pass `RatingTags.All` instead. |
+| Parentheses and weights are removed before the compare | Weight syntax cannot carry a tag past the check. The removal accepts more forms than any one syntax needs, which is safe because the whole piece must still equal a tag, so removing more can only refuse more. | A piece that no syntax would read as a tag, such as a tag followed by two weights in a row, is refused too. |
+| Braces and pipes cut the text like commas | Cutting more can only refuse more. | A brace or pipe used for something else cuts the text too. |
+| The scanner takes its lists as input | A later check of generated text is meant to use all four tags. | Each caller has to pass the right lists. |
+| The tag scan runs only on a prompt within the length limit | Reducing a piece can cost work that grows with the square of its length, so the scan runs only on text whose length the limit already bounds. | A prompt that is too long and also holds a tag reports only the length. |
+| Workflow names are a fixed list in code, matched exactly, and passed in | The names a request may give are in one place, and the validator can be tested with any list. | Adding a workflow means changing the code. |
+| The seed range is zero to the largest `long` | It matches the seeds `Job.Create` accepts. | No upper check is written, so a narrower range later would need one. |
+| Plain string and character steps, ordinal compares, and no regular expression | Each step can be read against its rule, and no call uses a culture. | The scanner takes more lines than one pattern would. |
 
 ## Dependencies
 
@@ -111,7 +154,13 @@ The tests are described in the
 
 Nothing in this list exists today.
 
-- Request validation, such as a maximum prompt length. `Create` and `Restore` check shape only.
+- A caller of the validator. Nothing calls `JobRequestValidator`, and `Job.Create` does not call
+  it. `Create` and `Restore` check shape only.
+- Picking a seed when a request has none, and applying `WorkflowNames.Default` when it has no
+  workflow name. The validator only says that both are acceptable.
+- The sentences shown to a client for each failure.
+- Anything that ties `WorkflowNames.TextToImage` to a workflow file.
+- The check of generated text with all four tags (`RatingTags.All`).
 - A way to cancel a job. `Cancelled` is a status value only.
 - The storage layer and its repository. `JobSnapshot`, `ConcurrencyToken`, and `MarkSaved` are
   shaped for it, but nothing stores a job.

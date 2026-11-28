@@ -1,8 +1,9 @@
 # PromptToPixels.Domain.Tests
 
 Unit tests for [PromptToPixels.Domain](../../src/PromptToPixels.Domain/README.md). Every test is
-deterministic and runs in process, with no clock, file, network, GPU, or other system. They drive
-the job only through its public members. No test here is in the Benchmark category.
+deterministic and runs in process, with no clock, file, network, GPU, or other system. They use
+only the public members of the code under test: the job and the request rules. No test here is in
+the Benchmark category.
 
 ## How to run
 
@@ -23,7 +24,7 @@ has none, so the filter leaves its count unchanged, and the command stays the sa
 projects. The filter syntax and the Benchmark guard are described in the
 [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-11-27 on Windows: 145 tests, all passed, none skipped.
+Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
 
 ## What is covered
 
@@ -45,6 +46,12 @@ Observed on 2026-11-27 on Windows: 145 tests, all passed, none skipped.
 | [JobSurfaceTests](Jobs/JobSurfaceTests.cs) | The public surface of `Job` and `JobStage` | No public setter, no public constructor, no public `JobStage` method besides its getters, both lists are `ReadOnlyCollection<T>`, and the declared public members match a list written out by hand. |
 | [JobWholeRunTests](Jobs/JobWholeRunTests.cs) | Whole runs | Every stage succeeds: eight entries. Retries and skips: 11 entries and attempt counts 2, 2, and 0. Generate fails twice: eight entries, Caption never started, and nothing next. |
 | [JobCaptureTests](Jobs/JobCaptureTests.cs) | `JobCapture`, the test helper | Two captures of one job are equal and hash alike. Two jobs that differ only in the Caption stage's last error are not equal. A copy whose creation time shows the same instant at +02:00 is not equal. |
+| [JobRequestLimitsTests](Requests/JobRequestLimitsTests.cs) | `JobRequestLimits` | The prompt limit 2000, the smallest seed 0, and the largest seed 9223372036854775807, each written as a literal. |
+| [WorkflowNamesTests](Requests/WorkflowNamesTests.cs) | `WorkflowNames` | `text-to-image` is the default and the only entry, and the list is a `ReadOnlyCollection<string>`. |
+| [RatingTagsTests](Requests/RatingTagsTests.cs) | `RatingTags` | The four literal names, the entries of each list in order, and each list a `ReadOnlyCollection<string>`. |
+| [RequestValidationFailureTests](Requests/RequestValidationFailureTests.cs) | `RequestValidationFailure`, `RequestField`, `RequestRule` | The same field and rule are equal and hash alike. A different field or a different rule is not equal. The member names of both enums, in order. |
+| [RatingTagScannerTests](Requests/RatingTagScannerTests.cs) | `RatingTagScanner.Find` | Null arguments, and null, empty, or blank list entries, each naming the parameter. Whole tags cut by commas, line breaks, braces, and pipes, and five characters that do not cut. Parentheses, escaped parentheses, and weights removed in any mix and depth, and ten pieces that are not removed or are not a weight. A word found beside characters that are not letters or digits, and not inside a longer run. The order of the result, each entry once, in the lists' own spelling. Short pieces that reduce to nothing match nothing and do not throw. |
+| [JobRequestValidatorTests](Requests/JobRequestValidatorTests.cs) | `JobRequestValidator.Validate` | Valid requests with and without a seed and a name. Blank prompts, 3,000 spaces among them, are only missing. The limit on both sides, in `Char` values and before trimming. Code zero at the start, inside, at the end, and alone. Tags refused and `safe` allowed. Seeds -1, `long.MinValue`, 0, and `long.MaxValue`. Exact workflow names, and the allowed list as an input. A null allowed list throws. Every failure in one call, in order, with the tag scan skipped for a prompt that is too long. |
 
 ## Conventions
 
@@ -52,7 +59,9 @@ Observed on 2026-11-27 on Windows: 145 tests, all passed, none skipped.
   Tests that cover all five stage methods start with `EveryMethod_`, and the whole runs with
   `WholeRun_`.
 - **Layout**: `Jobs/` here tests `Jobs/` in the source project, in the namespace
-  `PromptToPixels.Domain.Tests.Jobs`.
+  `PromptToPixels.Domain.Tests.Jobs`. `Requests/` here tests `Requests/`, in the namespace
+  `PromptToPixels.Domain.Tests.Requests`. The request tests declare their own ordinary request
+  and do not use the `Jobs/` helpers.
 - **Comments**: every test class has a summary and an "Interview angle" remark. Every test has a
   comment that starts with "Proves". See rule 4 in [CLAUDE.md](../../CLAUDE.md).
 - **Fixed times**: [JobTestData](Jobs/JobTestData.cs) creates every job at 2026-11-26T12:00:00Z,
@@ -75,18 +84,30 @@ Observed on 2026-11-27 on Windows: 145 tests, all passed, none skipped.
   text.
 - **Case selection by name**: a theory that needs different code per row picks it with a switch on
   a name, and an unknown name throws, so a typo in a row can't pass without testing anything.
-- **Boundary tests**: each shape limit is tested on both sides: a seed of -1 and 0, and the Unix
-  epoch and one millisecond before it.
+- **Special characters**: a row whose text holds a control character, a character outside ASCII,
+  or half of a surrogate pair, or whose text is built by code (such as 2,000 letters), is picked
+  by a case name and built inside the test. Each such character is a `const char` built from its
+  number with a cast, such as `(char)0xFF0C`, so every source file stays ASCII. Rows with a
+  backslash are verbatim strings.
+- **Whole lists**: every `Find` test compares the whole result list, and every `Validate` test the
+  whole failure list, in order, with a literal array. A row that expects one failure also shows
+  that no other is reported, and an empty expected array shows that the result is not null.
+  Where a row expects either nothing or one known failure, a `bool` in the row picks between them.
+- **Boundary tests**: each limit is tested on both sides: a seed of -1 and 0, the Unix epoch and
+  one millisecond before it, and a prompt of 2,000 and 2,001 `Char` values.
 - **Literal expectations**: expected values, messages, and the attempt limit are written as
   literals, not read from the code under test.
-- **Culture-sensitive tests**: none. The messages are built with the invariant culture, which is
-  checked by reading the code.
+- **Culture-sensitive tests**: none. The messages are built with the invariant culture, and every
+  text compare in the request rules names an ordinal comparison. Both are checked by reading the
+  code.
 
 ## Fixtures
 
 None. Every value is written in the tests or in [JobTestData](Jobs/JobTestData.cs). The test data
 is an ordinary prompt, the workflow name `text-to-image`, and error texts such as
-`simulated failure`.
+`simulated failure`. The request tests add ordinary words such as portrait, violinist, and
+lighthouse, and the rating tag names `sensitive`, `nsfw`, and `explicit`, which the check must
+refuse, and `safe`, which it must allow.
 
 ## Toolchain
 
@@ -115,3 +136,13 @@ These gaps exist today. Nothing in this list is tested.
 - States that only `Restore` can produce beyond the ones listed above, such as a queued job with a
   running stage, or a skip that moves a queued job to Running and then to Succeeded in one call.
 - Messages under another culture.
+- That `RatingTagScanner` and `JobRequestValidator` are pure, reading no clock, file, or
+  environment variable and changing no argument, is checked by reading the code.
+- Which check wins when several arguments of `Find` are bad, and the order of the argument checks
+  in `Find`.
+- A list passed to `Find` that holds the same entry twice.
+- Line separators other than carriage return and line feed.
+- Letters outside ASCII that look like the letters of a tag.
+- Unpaired surrogates.
+- An allowed workflow list that holds null.
+- That the results of `Find` and `Validate` cannot be cast back and changed.
