@@ -494,3 +494,6 @@ CLAUDE.local.md
 
 # dotenv variants can hold secrets too (the template above ignores only .env)
 .env.*
+
+# The committed template is the one exception. It holds placeholder values only
+!.env.example

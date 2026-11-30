@@ -98,6 +98,7 @@
       "PowerShell(dotnet user-secrets*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
+      "Read(!**/.env.example)",
       "Read(**/bin/**)",
       "Read(**/obj/**)",
       "Edit(./.claude/settings.json)"
