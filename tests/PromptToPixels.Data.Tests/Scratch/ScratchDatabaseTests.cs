@@ -168,10 +168,14 @@ public class ScratchDatabaseTests(ScratchDatabaseFixture fixture) : IClassFixtur
     }
 
     // Proves ToString of the fixture's database is its name, so printing the object cannot show its connection string.
+    // The comparison is stored in a local bool: if ToString ever returned more than the name, a failed Assert.Equal
+    // would print that text, and it could hold the connection string.
     [Fact]
     public void ToString_FixtureDatabase_ReturnsName()
     {
-        Assert.Equal(FixtureDatabase.Name, FixtureDatabase.ToString());
+        bool returnsName = string.Equals(FixtureDatabase.Name, FixtureDatabase.ToString(), StringComparison.Ordinal);
+
+        Assert.True(returnsName);
     }
 
     // The server connection string, read the way the fixture reads it.
