@@ -1,0 +1,41 @@
+# Local services for PromptToPixels. Start them from this folder with: docker compose up -d --wait
+#
+# Docker Compose reads the file named .env in this folder and fills in the variables below.
+# Copy .env.example to .env and set a value there first. The .env file is ignored by git.
+#
+# Every setting below is pinned by a test in tests/PromptToPixels.Data.Tests/RepoFiles.
+# Keep comments on lines of their own: the tests skip only lines that start with a hash sign.
+
+# The project name. Compose puts it in front of the names of the volume and the network.
+name: prompttopixels
+
+services:
+  postgres:
+    # An exact image version. A later version is a deliberate change to this line.
+    image: postgres:18.7-trixie
+    environment:
+      # The image creates this user with superuser power, and this database, on first start.
+      POSTGRES_USER: prompttopixels
+      POSTGRES_DB: prompttopixels
+      # Required. Compose stops with this message when the variable is missing or empty.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}"
+    ports:
+      # Published on the loopback address only, so nothing outside this computer can reach it.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # From PostgreSQL 18 on, the image keeps its data under this path.
+      - postgres-data:/var/lib/postgresql
+    # The most memory the container may use.
+    mem_limit: 1g
+    healthcheck:
+      # Asked over TCP on purpose. While the image sets itself up on first start, a temporary
+      # server answers on the Unix socket only, so a check over the socket could pass too early.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "prompttopixels", "-d", "prompttopixels"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  # A named volume, so the data outlives the container.
+  postgres-data:
