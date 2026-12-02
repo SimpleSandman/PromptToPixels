@@ -9,7 +9,8 @@
 | Default mode | `plan` | The mode a session starts in when nothing overrides it. The desktop app can override it (see the known limits). Switch modes in the session's mode picker |
 | Auto memory | `autoMemoryEnabled` is `false` | Auto memory is a set of notes that Claude Code writes by itself under the user profile and loads into later sessions. That makes it a second source of instructions outside this repo. Nothing should carry from one session to the next except what is committed |
 | Allow | build, test, restore, `dotnet package list`, `git status`, `git diff`, `git log`, `git switch -c` | Read-only or routine commands, so they do not interrupt work |
-| Ask | commit, push, merge, rebase, reset, checkout, restore, clean, branch deletes | Anything that records, publishes, or discards work needs a human decision |
+| Ask | commit, merge, rebase, reset, checkout, restore, clean, branch deletes | Anything that records or discards work needs a human decision |
+| Ask | `git config`, `git fetch`, `git pull` | They change git settings or bring in history from outside, so a human decides each time |
 | Ask | `rm`, `rmdir`, `Remove-Item`, `del` | Deleting files or folders |
 | Ask | `sed`, `Set-Content`, `Add-Content`, `Clear-Content` | Changing files from the shell. File changes go through the edit tool (`CLAUDE.md`). `sed` once rewrote the line endings of 14 files here |
 | Ask | Docker removals, `docker compose down` | Containers and volumes may hold local database state |
@@ -17,7 +18,8 @@
 | Ask | `lms` | Starting, stopping, or loading models in LM Studio |
 | Ask | any command that names `run-gpu-handoff-benchmark` or `PROMPTTOPIXELS_RUN_BENCHMARK` | The hand script and the opt-in variable start the real GPU round trip, which the user runs by hand (`CLAUDE.md`). The `dotnet test` allow rule stays, because the Benchmark test skips itself unless that variable is exactly `1` |
 | Ask | editing `CLAUDE.md` or `CLAUDE.local.md` in any folder | Claude Code loads these files as instructions, and they are not among the paths it protects by itself. So in Accept edits mode the agent could change its own instructions without a prompt. `.gitignore` ignores `CLAUDE.local.md`, so a new one would not show in a diff either. A task that rightly edits `CLAUDE.md` costs one approval |
-| Deny | force push | Never rewrite remote history |
+| Deny | every `git push`, also in the forms `git -C <path> push` and `git -c <setting> push` | Publishing is the user's step alone. The agent never pushes |
+| Deny | `git remote`, `git credential`, `gh` | The agent never adds or changes a remote, never touches stored credentials, and never uses the GitHub command-line tool |
 | Deny | `dotnet user-secrets` | Secrets are set and read by the user only |
 | Deny | reading or writing `.env` and `.env.*` files in any folder, except the template `.env.example` | Secrets do not belong in the repo. The template is committed and holds placeholder values only |
 | Deny | reading or writing under any `bin` or `obj` folder | Build output is not source, and files such as `obj/project.assets.json` hold absolute local paths. `dotnet package list` shows the resolved packages instead (`CLAUDE.md`, rule 12) |
@@ -26,6 +28,9 @@
 ## Known limits (be honest about these)
 
 - **Rules are a seatbelt, not a sandbox.** Shell rules match command text, so an equivalent command written differently can slip past a pattern. The real protection is keeping secrets out of the repo and reviewing every diff.
+- **The push rules match three written forms, not every possible one.** Claude Code's docs say a rule matches the command text Claude writes and is not a security boundary around the program. The two rules for `git -C` and `git -c` also refuse any other command that starts that way and holds the word " push" later on.
+- **The new deny rules were tested once, through PowerShell only.** In one session before the change and one after it, `git remote -v`, `git push --dry-run`, `git -C . push --dry-run`, and `gh --version` ran or prompted before and were refused with no prompt after. The Bash forms, `git -c`, and `git credential` were not tried.
+- **The three git ask rules are not proven by a test.** `git config core.autocrlf` prompted in Manual mode before the rule existed and after, so a prompt there does not show the rule. `git fetch` and `git pull` were not tried.
 - **Bash rules do not cover PowerShell on Windows.** That is why every shell rule appears twice. A user report describes Claude switching from Bash to PowerShell after a Bash deny rule blocked it.
 - **PowerShell allow rules may still prompt.** Several open reports describe allow-listed PowerShell commands prompting anyway. That costs convenience, not safety.
 - **Accept edits mode approves more than edits.** Claude Code's docs list `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, and `sed` as running without a prompt in that mode for paths in the working folder, and `Set-Content`, `Add-Content`, `Clear-Content`, and `Remove-Item` in PowerShell. An ask rule prompts in every mode, which is why `sed`, `rmdir`, and the three cmdlets are in the ask list. `mkdir`, `touch`, `mv`, and `cp` have no rule here.
