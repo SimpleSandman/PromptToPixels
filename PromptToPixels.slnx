@@ -4,6 +4,7 @@
     <Project Path="src/PromptToPixels.Domain/PromptToPixels.Domain.csproj" />
     <Project Path="src/PromptToPixels.Harness/PromptToPixels.Harness.csproj" />
     <Project Path="src/PromptToPixels.Integrations/PromptToPixels.Integrations.csproj" />
+    <Project Path="src/PromptToPixels.SchemaTool/PromptToPixels.SchemaTool.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PromptToPixels.Data.Tests/PromptToPixels.Data.Tests.csproj" />
