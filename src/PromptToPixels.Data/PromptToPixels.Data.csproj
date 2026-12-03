@@ -13,4 +13,10 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The schema scripts, embedded in the assembly so that they travel with it into the tests and the console.
+         LogicalName makes each resource's name its file name, with no namespace or folder in front. -->
+    <EmbeddedResource Include="Schema\Scripts\*.sql" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

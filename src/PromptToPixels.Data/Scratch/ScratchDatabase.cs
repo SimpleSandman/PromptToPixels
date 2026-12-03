@@ -1,5 +1,7 @@
 using Npgsql;
 
+using PromptToPixels.Data.Schema;
+
 namespace PromptToPixels.Data.Scratch;
 
 /// <summary>
@@ -77,6 +79,47 @@ public sealed class ScratchDatabase : IAsyncDisposable
 
         await ExecuteAsync(serverConnectionString, "CREATE DATABASE " + name, cancellationToken).ConfigureAwait(false);
         return new ScratchDatabase(name, connectionString, serverConnectionString);
+    }
+
+    /// <summary>
+    /// Creates a new scratch database with <see cref="CreateAsync"/> and applies the embedded schema scripts to it.
+    /// </summary>
+    /// <param name="serverConnectionString">
+    /// A connection string for the server that names an existing database other than a scratch database. The user it
+    /// names must be allowed to create databases.
+    /// </param>
+    /// <param name="appliedAt">The time recorded in the journal for every script.</param>
+    /// <param name="cancellationToken">Cancels creating the database and applying the scripts.</param>
+    /// <returns>The new scratch database with the schema. Dispose it to drop the database.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="serverConnectionString"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="serverConnectionString"/> is empty or only white space.
+    /// </exception>
+    /// <exception cref="SchemaScriptException">A script could not be applied. The new database is dropped first.</exception>
+    /// <remarks>
+    /// The scripts are applied by <see cref="SchemaScriptRunner"/>, in its own connection and one transaction per script.
+    /// When applying throws, the new database is dropped and the exception passes on, so no half-built database is left.
+    /// </remarks>
+    public static async Task<ScratchDatabase> CreateWithSchemaAsync(
+        string serverConnectionString,
+        DateTimeOffset appliedAt,
+        CancellationToken cancellationToken)
+    {
+        // CreateAsync makes the argument check, so both methods refuse the same connection strings.
+        ScratchDatabase database = await CreateAsync(serverConnectionString, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await SchemaScriptRunner
+                .ApplyAsync(database.ConnectionString, EmbeddedSchemaScripts.Load(), appliedAt, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            await database.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        return database;
     }
 
     /// <summary>
