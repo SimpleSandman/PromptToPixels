@@ -1,16 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
 
   <ItemGroup>
     <!-- The EF Core provider for PostgreSQL, referenced now at its pinned version for the EF Core model, which is
          planned and not built, so nothing uses EF Core yet. It brings in the Npgsql package (10.0.4 is resolved),
          whose connection and command types Scratch/ScratchDatabase.cs uses. -->
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
 
   <ItemGroup>

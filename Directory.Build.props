@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- MSBuild imports this file into every project under this folder, early, before the project file's own
+       content. The values are defaults for all projects. A project file could set one of them again, and none
+       does. -->
+  <PropertyGroup>
+    <!-- .NET 10 (LTS). global.json pins the SDK to the 10.0 line. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Nullable reference types are on in every project. -->
+    <Nullable>enable</Nullable>
+    <!-- Implicit usings are on in every project. -->
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

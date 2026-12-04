@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
 
 </Project>

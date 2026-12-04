@@ -4,7 +4,8 @@ Personal portfolio project. It is not employer work. Keep employment details out
 
 ## Toolchain and commands
 
-- .NET 10 (LTS). global.json pins the SDK to the 10.0 line and every project targets net10.0. Never retarget or use a newer SDK without asking.
+- .NET 10 (LTS). global.json pins the SDK to the 10.0 line and every project targets net10.0. `Directory.Build.props` in the repo root sets the target framework, nullable reference types, and implicit usings for every project, so a project file does not set them. Never retarget or use a newer SDK without asking.
+- Package versions are set in `Directory.Packages.props` in the repo root, with one `PackageVersion` line for each package. A project file names a package in a `PackageReference` with no `Version` attribute. `nuget.config` makes nuget.org the only package source. Do not add a package source or a `Version` attribute. If a restore or a build shows a NuGet warning, stop and ask.
 - Tests: xunit.v3 version 4.0.3 on Microsoft Testing Platform. Add it only with `dotnet add package xunit.v3 --version 4.0.3`. Test projects need <OutputType>Exe</OutputType>. Do not add xunit.runner.visualstudio or Microsoft.NET.Test.Sdk, which are for VSTest. If a build or test run seems to need them, stop and ask.
 - Build: `dotnet build`
 - Tests for every change: `dotnet test --filter-not-trait "Category=Benchmark"` (xUnit on MTP does not accept the VSTest `--filter` syntax)

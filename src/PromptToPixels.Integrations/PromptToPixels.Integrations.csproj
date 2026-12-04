@@ -1,9 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
+
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <!-- Required by LibraryImport: the stub it generates for GlobalMemoryStatusEx in WindowsSystemMemoryReader uses
          unsafe code. No hand-written unsafe code exists in this project. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -18,7 +18,7 @@
   <ItemGroup>
     <!-- Reads the Windows "GPU Adapter Memory" performance counters in Gpu/WindowsGpuCounterSource.cs. The package's
          README says the assembly is only supported on Windows, so only [SupportedOSPlatform("windows")] code calls it. -->
-    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.15" />
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" />
   </ItemGroup>
 
 </Project>

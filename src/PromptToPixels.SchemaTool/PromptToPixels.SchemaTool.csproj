@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <!-- Names the user's secrets file, which holds the connection string for the local Postgres. It is the same id as
          in the Data.Tests project file, so the secret is set once. The id itself is not a secret. -->
     <UserSecretsId>prompttopixels-dev</UserSecretsId>
@@ -16,12 +16,12 @@
 
   <ItemGroup>
     <!-- ConfigurationBuilder, which Program.cs uses to build its two configuration roots. -->
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
     <!-- AddEnvironmentVariables, which reads the connection string from the variable
          ConnectionStrings__PromptToPixels when one is set. -->
-    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
     <!-- AddUserSecrets, which reads the connection string from the user's secrets file that UserSecretsId names. -->
-    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
   </ItemGroup>
 
 </Project>
