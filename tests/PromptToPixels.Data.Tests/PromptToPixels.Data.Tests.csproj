@@ -32,6 +32,9 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
     <!-- Runs the tests, on Microsoft Testing Platform. -->
     <PackageReference Include="xunit.v3" />
+    <!-- EF Core's design-time services. Data's reference to this package is private, so it does not flow here, and the
+         tests run Data's scaffolding code, so this project must bring the Design assembly itself. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
   </ItemGroup>
 
 </Project>

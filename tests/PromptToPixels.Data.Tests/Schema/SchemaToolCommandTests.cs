@@ -12,7 +12,8 @@ namespace PromptToPixels.Data.Tests.Schema;
 
 /// <summary>
 /// Tests SchemaToolCommand: how it picks the connection string, the argument and connection string checks, and the
-/// exact lines and exit code of each outcome of apply, against scratch databases.
+/// exact lines and exit code of each outcome of apply, against scratch databases. The scaffold command has a test class
+/// of its own, SchemaToolScaffoldCommandTests.
 /// </summary>
 /// <remarks>
 /// Interview angle: a console program tested without starting a process. Program.cs only reads the configuration and
@@ -27,27 +28,38 @@ public class SchemaToolCommandTests
     private const string NowhereConnectionString = "Host=127.0.0.1;Port=1;Database=prompttopixels;Username=nobody";
 
     // The fixed lines, written out as literals.
-    private const string UsageLine = "Usage: dotnet run --project src/PromptToPixels.SchemaTool -- apply";
+    private const string UsageLine =
+        "Usage: dotnet run --project src/PromptToPixels.SchemaTool -- <command>, where <command> is apply or scaffold";
     private const string MissingConnectionStringLine =
         "No connection string was found. Set the user secret ConnectionStrings:PromptToPixels, or the environment"
         + " variable ConnectionStrings__PromptToPixels.";
     private const string UnreachableLine = "Failed: the database could not be reached, or it refused the connection.";
 
-    // Proves any arguments other than the one argument apply, compared ordinally, give the usage line alone and exit
-    // code 2: no argument, another command, apply in another case, and apply with an extra argument.
+    // The start folder every test here passes: the root of the filesystem the tests run from. apply does not use it.
+    // This rests on one assumption: the filesystem root holds no file named PromptToPixels.slnx, so even a scaffold
+    // started from here could not find a repository root.
+    private static readonly string FilesystemRoot = Path.GetPathRoot(AppContext.BaseDirectory)!;
+
+    // Proves any arguments other than the one argument apply or the one argument scaffold, compared ordinally, give the
+    // usage line alone and exit code 2: no argument, an unknown command, each command in another case, and each command
+    // with an extra argument.
     [Theory]
     [InlineData("NoArgument")]
-    [InlineData("Scaffold")]
+    [InlineData("UnknownCommand")]
     [InlineData("ApplyInOtherCase")]
     [InlineData("ApplyAndExtra")]
-    public async Task RunAsync_ArgumentsOtherThanApply_WritesUsageAndReturns2(string caseName)
+    [InlineData("ScaffoldInOtherCase")]
+    [InlineData("ScaffoldAndExtra")]
+    public async Task RunAsync_ArgumentsOtherThanACommand_WritesUsageAndReturns2(string caseName)
     {
         string[] args = caseName switch
         {
             "NoArgument" => [],
-            "Scaffold" => ["scaffold"],
+            "UnknownCommand" => ["status"],
             "ApplyInOtherCase" => ["Apply"],
             "ApplyAndExtra" => ["apply", "extra"],
+            "ScaffoldInOtherCase" => ["Scaffold"],
+            "ScaffoldAndExtra" => ["scaffold", "extra"],
             _ => throw new ArgumentOutOfRangeException(nameof(caseName), caseName, "Unknown case."),
         };
 
@@ -63,7 +75,7 @@ public class SchemaToolCommandTests
     [Fact]
     public async Task RunAsync_UnknownCommandAndNoConnectionString_ChecksCommandFirst()
     {
-        (int exitCode, string output) = await RunAsync(["scaffold"], null);
+        (int exitCode, string output) = await RunAsync(["status"], null);
 
         string[] expected = [UsageLine];
         Assert.Equal(expected, Lines(output));
@@ -226,6 +238,7 @@ public class SchemaToolCommandTests
                 null!,
                 NowhereConnectionString,
                 FixedTime.Value,
+                FilesystemRoot,
                 new StringWriter(),
                 TestContext.Current.CancellationToken));
     }
@@ -240,7 +253,39 @@ public class SchemaToolCommandTests
                 ["apply"],
                 NowhereConnectionString,
                 FixedTime.Value,
+                FilesystemRoot,
                 null!,
+                TestContext.Current.CancellationToken));
+    }
+
+    // Proves a null start folder is refused with ArgumentNullException naming it, also for apply, which does not use it.
+    [Fact]
+    public async Task RunAsync_NullStartDirectory_ThrowsArgumentNullException()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(
+            "startDirectory",
+            () => SchemaToolCommand.RunAsync(
+                ["apply"],
+                NowhereConnectionString,
+                FixedTime.Value,
+                null!,
+                new StringWriter(),
+                TestContext.Current.CancellationToken));
+    }
+
+    // Proves an empty start folder is refused with exactly ArgumentException naming it, also for apply: an empty string
+    // names no folder.
+    [Fact]
+    public async Task RunAsync_EmptyStartDirectory_ThrowsArgumentException()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            "startDirectory",
+            () => SchemaToolCommand.RunAsync(
+                ["apply"],
+                NowhereConnectionString,
+                FixedTime.Value,
+                string.Empty,
+                new StringWriter(),
                 TestContext.Current.CancellationToken));
     }
 
@@ -267,7 +312,8 @@ public class SchemaToolCommandTests
         Assert.Equal("ConnectionStrings:PromptToPixels", SchemaToolCommand.ConfigurationKey);
     }
 
-    // Runs the command with the fixed time and a new StringWriter, and returns the exit code and everything written.
+    // Runs the command with the fixed time, the filesystem root as the start folder, and a new StringWriter, and returns
+    // the exit code and everything written.
     private static async Task<(int ExitCode, string Output)> RunAsync(
         IReadOnlyList<string> args,
         string? connectionString)
@@ -277,6 +323,7 @@ public class SchemaToolCommandTests
             args,
             connectionString,
             FixedTime.Value,
+            FilesystemRoot,
             writer,
             TestContext.Current.CancellationToken);
         return (exitCode, writer.ToString());

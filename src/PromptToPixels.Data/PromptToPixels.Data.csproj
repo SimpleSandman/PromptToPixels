@@ -4,10 +4,14 @@
        Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
 
   <ItemGroup>
-    <!-- The EF Core provider for PostgreSQL, referenced now at its pinned version for the EF Core model, which is
-         planned and not built, so nothing uses EF Core yet. It brings in the Npgsql package (10.0.4 is resolved),
-         whose connection and command types Scratch/ScratchDatabase.cs uses. -->
+    <!-- The EF Core provider for PostgreSQL. The generated EF Core model in Persistence/Generated and the code in
+         Scaffolding/ use EF Core through it. It brings in the Npgsql package (10.0.4 is resolved), whose types the
+         schema runner, the scratch database code, and the console command's logic use. -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- EF Core's design-time services, used only by the code in Scaffolding/, which asks EF Core's scaffolding
+         service for the model of the job tables. PrivateAssets="all" keeps the package from flowing into projects
+         that reference Data. There is no IncludeAssets line, so the package's types can be referenced here. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

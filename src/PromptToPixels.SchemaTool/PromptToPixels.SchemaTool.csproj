@@ -22,6 +22,10 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
     <!-- AddUserSecrets, which reads the connection string from the user's secrets file that UserSecretsId names. -->
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
+    <!-- EF Core's design-time services. Data's reference to this package is private, so it does not flow here, and a
+         program that runs Data's scaffolding code, as the scaffold command does, must bring the Design assembly
+         itself. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
   </ItemGroup>
 
 </Project>
