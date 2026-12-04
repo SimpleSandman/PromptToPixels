@@ -1,11 +1,12 @@
 # PromptToPixels.Data
 
 The data project. It holds the numbered schema scripts that create the database's tables, the
-runner that applies them and records each one in a journal, the logic of the console command that
-runs the runner, and the code that creates and drops scratch databases on a PostgreSQL server. Its
-callers are [PromptToPixels.SchemaTool](../PromptToPixels.SchemaTool/README.md) and
-[PromptToPixels.Data.Tests](../../tests/PromptToPixels.Data.Tests/README.md). No EF Core model or
-repository exists yet.
+runner that applies them and records each one in a journal, the EF Core model generated from those
+tables and the code that generates it, the logic of the console tool's two commands, and the code
+that creates and drops scratch databases on a PostgreSQL server. Its callers are
+[PromptToPixels.SchemaTool](../PromptToPixels.SchemaTool/README.md) and
+[PromptToPixels.Data.Tests](../../tests/PromptToPixels.Data.Tests/README.md). No repository exists
+yet.
 
 ## Status
 
@@ -13,19 +14,26 @@ repository exists yet.
   `job_stages`, and `job_events`. The assembly embeds them under their file names.
 - `SchemaScriptRunner.ApplyAsync` applies the scripts the journal does not hold yet, in order, and
   records each one. It refuses a list or a journal that breaks a rule before any script runs.
-- `SchemaToolCommand` holds everything the console command does except reading the configuration
-  and the clock.
+- `SchemaToolCommand` holds everything the console's two commands, `apply` and `scaffold`, do
+  except reading the configuration, the clock, and the program's own folder.
 - `ScratchDatabase.CreateAsync` creates an empty scratch database, `CreateWithSchemaAsync` creates
   one and applies the embedded scripts, and `DropAsync` or disposing drops one. A name guard limits
   dropping to names of the scratch shape.
+- The generated EF Core model: the context `PromptToPixelsDbContext` and the entity classes `Job`,
+  `JobStage`, and `JobEvent`, in `Persistence/Generated`, written by the `scaffold` command.
+- `ModelScaffolder` asks EF Core's scaffolding service for the model of the three job tables, in
+  memory, from a scratch database. `GeneratedModelWriter` writes the files, and
+  `RepositoryLocator` finds the repository root.
 
 ## What is in here
 
 | Folder | Responsibility | Key types |
 |---|---|---|
 | `Schema/Scripts/` | The numbered schema scripts, embedded in the assembly | [0001-create-schema-journal.sql](Schema/Scripts/0001-create-schema-journal.sql), [0002-create-job-tables.sql](Schema/Scripts/0002-create-job-tables.sql) |
-| `Schema/` | The rules for a list of scripts, the hash, the runner, and the console command's logic | [SchemaScriptRunner](Schema/SchemaScriptRunner.cs), [SchemaScriptList](Schema/SchemaScriptList.cs), [SchemaScriptName](Schema/SchemaScriptName.cs), [SchemaScriptHash](Schema/SchemaScriptHash.cs), [SchemaScriptException](Schema/SchemaScriptException.cs), [EmbeddedSchemaScripts](Schema/EmbeddedSchemaScripts.cs), [SchemaToolCommand](Schema/SchemaToolCommand.cs) |
+| `Schema/` | The rules for a list of scripts, the hash, the runner, and the logic of the console's two commands | [SchemaScriptRunner](Schema/SchemaScriptRunner.cs), [SchemaScriptList](Schema/SchemaScriptList.cs), [SchemaScriptName](Schema/SchemaScriptName.cs), [SchemaScriptHash](Schema/SchemaScriptHash.cs), [SchemaScriptException](Schema/SchemaScriptException.cs), [EmbeddedSchemaScripts](Schema/EmbeddedSchemaScripts.cs), [SchemaToolCommand](Schema/SchemaToolCommand.cs) |
 | `Scratch/` | Naming, creating, and dropping scratch databases | [ScratchDatabase](Scratch/ScratchDatabase.cs), [ScratchDatabaseName](Scratch/ScratchDatabaseName.cs) |
+| `Scaffolding/` | Generating the EF Core model from a scratch database, writing its files, and finding the repository root | [ModelScaffolder](Scaffolding/ModelScaffolder.cs), [GeneratedFile](Scaffolding/GeneratedFile.cs), [GeneratedModelWriter](Scaffolding/GeneratedModelWriter.cs), [GeneratedModelWriteResult](Scaffolding/GeneratedModelWriteResult.cs), [RepositoryLocator](Scaffolding/RepositoryLocator.cs) |
+| `Persistence/Generated/` | The generated EF Core model. Generated files only, written by the `scaffold` command | [PromptToPixelsDbContext](Persistence/Generated/PromptToPixelsDbContext.cs), [Job](Persistence/Generated/Job.cs), [JobStage](Persistence/Generated/JobStage.cs), [JobEvent](Persistence/Generated/JobEvent.cs) |
 
 ## How it works
 
@@ -130,8 +138,45 @@ and the server's own databases do not have that shape. Neither command runs in a
 
 **Secrets.** `ScratchDatabase.ConnectionString` holds the password. `ScratchDatabase` is a class,
 not a record, and its `ToString` returns the name. No member of this project writes a connection
-string to a message, a log, or the console. The command writes rules, script names, and PostgreSQL
-error codes, never an exception message.
+string to a message, a log, or the console. The commands write rules, script names, PostgreSQL
+error codes, and paths relative to the repository root, never an exception message.
+
+### Generating the EF Core model
+
+The model in `Persistence/Generated` is generated from the schema scripts, never written by hand.
+`ModelScaffolder.ScaffoldAsync` creates a scratch database with `CreateWithSchemaAsync`, holds it
+with `await using`, calls `ScaffoldDatabase` with its connection string, and so drops the database
+before it returns, also when scaffolding throws.
+
+`ScaffoldDatabase` builds EF Core's design-time services itself, on a new service collection for
+every call, in the order EF Core's documentation on design-time services gives: the provider's own
+services, found through the `DesignTimeProviderServicesAttribute` on the assembly
+`Npgsql.EntityFrameworkCore.PostgreSQL`, then EF Core's. The documented step that adds a context's
+services is left out, because no context exists before the first scaffold. It asks the
+`IReverseEngineerScaffolder` service for a model of `jobs`, `job_stages`, and `job_events` only, so
+the journal stays out. The options name the context `PromptToPixelsDbContext`, put everything in
+the namespace `PromptToPixels.Data.Persistence`, leave `OnConfiguring` out of the context, turn on
+nullable reference types, and keep the mapping in the context instead of in attributes. The files
+come back in memory as `GeneratedFile` values, this project's own type with a bare file name and
+the text, sorted by name. No public member of this project names a type of the design package.
+
+`GeneratedModelWriter.Write` checks every argument first. Then it creates the folder, writes each
+file as UTF-8 with no byte order mark and the text unchanged, replacing a file that is there, and
+lists every other file directly in the folder as not generated. It deletes nothing and changes no
+other file. A name that differs from a written one only in case counts as written.
+
+The `scaffold` command finds the repository root with `RepositoryLocator.FindRoot`: the nearest
+folder, from the program's own folder upward, that holds `PromptToPixels.slnx`. It checks that the
+Data project file is under that root, scaffolds, and only then writes into
+`src/PromptToPixels.Data/Persistence/Generated` under it. The drift test in the test project calls
+the same `ScaffoldDatabase` in memory and compares its files with the ones in that folder, by name
+and by text, with line endings and a leading byte order mark ignored. So a schema script merged
+without a new scaffold, or a hand edit of a generated file, fails a test.
+
+The generated context maps every table and column by name, the three primary keys, the unique key
+on the job and the sequence as a unique index, the three foreign keys by their constraint names,
+and `job_events.id` as an identity column. The CHECK constraints are not part of the model. The
+database enforces them.
 
 ## Design decisions
 
@@ -156,7 +201,13 @@ error codes, never an exception message.
 | A scratch name is a fixed prefix and a new GUID, checked against one exact shape | Every name is new, a leftover is easy to find, and the name can go into SQL text safely. | A name says nothing about which test made it. |
 | Every drop uses `WITH (FORCE)`, and a second `DisposeAsync` does nothing | A connection left open cannot keep a scratch database alive, and dispose is safe to call twice. | Sessions still using that database are ended, and a failed drop is not retried. |
 | Every `await` uses `ConfigureAwait(false)` | Nothing here needs to resume on a captured context. | Each `await using` takes the longer form. |
-| The EF Core provider is referenced although nothing uses EF Core | The EF Core model is planned for this project, at this pinned version. | The project carries packages it does not use yet. |
+| The model is generated by EF Core's scaffolding service, called from this project's own code, not by the `dotnet ef` tool | The `scaffold` command and the drift test run the same code with the same options, so what the command writes and what the test expects cannot drift apart. | The service is put together by hand from the documented steps, which this project now has to keep working. |
+| The reference to the design package is private | `PrivateAssets="all"` keeps the package from flowing into projects that reference Data, and a test checks that no public member of Data names one of its types. | Every project that runs the scaffolding code, the console and the test project, needs its own reference to the package. |
+| Generated files and hand-written partial classes share one namespace and sit in two folders | The parts of a partial class must be in one namespace. A folder of generated files only lets the command and the drift test treat every file in it as generated. | The namespace of the generated files does not follow their folder. |
+| The files are written by this project's writer, not by the scaffolder's own save method | The documentation does not say which encoding that method writes or what it does with a file that is there. Here both are fixed and tested. | The writer and its tests are code to keep. |
+| A file the scaffolder no longer returns is reported, not deleted | The writer cannot tell a stale generated file from one a person put there. | The file waits for a hand delete, and the command exits with 1 until it is gone. |
+| The root is found from the program's own folder, not from the working directory | A run started from any folder writes into the repository the program was built in. | `scaffold` works only from a build inside the repository. |
+| The root search exists twice in the repository, here and in Harness | Data does not reference Harness. | Two copies of one search to keep in step. This one returns null where the Harness one throws. |
 
 ## Known limits
 
@@ -170,14 +221,37 @@ error codes, never an exception message.
   catch every way to skip.
 - The schema scripts are applied to the development database by hand, with the console command.
   Automated code applies them to scratch databases only.
+- A generated file that no longer compiles blocks `scaffold` until it is deleted by hand, because
+  the command is built from this project.
+- Warnings of the scaffolder are not shown: the design-time services are added with no reporter
+  argument, and the command writes only its own lines.
+- `scaffold` works only from a build inside the repository.
+- A file that the scaffolder no longer returns is named and left for a hand delete.
+- A project that runs the scaffolding code needs its own reference to the design package.
+- Every Npgsql error in `scaffold` is written with the line for a database that could not be
+  reached, also when the server answered and refused a statement. The PostgreSQL error code at the
+  end of the line tells the two apart.
 
 ## Dependencies
 
 - Project references: none. It does not reference `PromptToPixels.Domain`.
-- NuGet packages: `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4, the EF Core provider for
-  PostgreSQL, referenced for the planned EF Core model. Nothing uses EF Core yet. It brings in
-  `Npgsql` 10.0.4, whose connection, command, transaction, data reader, and connection string
-  builder types the runner and the scratch database code use.
+- NuGet packages:
+  - `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4, the EF Core provider for PostgreSQL. The
+    generated model uses EF Core 10.0.15 through it, and the scaffolding code adds its design-time
+    services. It brings in `Npgsql` 10.0.4, whose connection, command, transaction, data reader,
+    and connection string builder types the runner and the scratch database code use, and whose
+    exception types the commands catch. `Microsoft.Extensions.DependencyInjection` 10.0.15, whose
+    service collection the scaffolding code builds, also comes in through it.
+  - `Microsoft.EntityFrameworkCore.Design` 10.0.15, EF Core's design-time services, used only by
+    `Scaffolding/` and referenced with `PrivateAssets="all"`. As `dotnet package list` resolves
+    them, it brings in `Humanizer.Core` 2.14.1, `Microsoft.Build.Framework` 18.0.2,
+    `Microsoft.CodeAnalysis.Analyzers` 3.11.0, `Microsoft.CodeAnalysis.Common`,
+    `Microsoft.CodeAnalysis.CSharp`, `Microsoft.CodeAnalysis.CSharp.Workspaces`,
+    `Microsoft.CodeAnalysis.Workspaces.Common`, and `Microsoft.CodeAnalysis.Workspaces.MSBuild`
+    (each 5.0.0), `Microsoft.Extensions.DependencyModel` 10.0.15,
+    `Microsoft.VisualStudio.SolutionPersistence` 1.0.52, `Mono.TextTemplating` 3.0.0,
+    `Newtonsoft.Json` 13.0.4, `System.CodeDom` 6.0.0, and six `System.Composition` packages (each
+    9.0.0).
 - The two scripts are `EmbeddedResource` items whose `LogicalName` is the file name, so each
   resource's name is its file name with no namespace or folder in front.
 - Targets `net10.0` with nullable reference types and implicit usings on. The SDK is pinned in
@@ -200,9 +274,9 @@ The tests, and the local Postgres that many of them need, are described in the
 
 Nothing in this list exists today.
 
-- The EF Core model.
+- Hand-written partial classes in `Persistence`.
+- A concurrency token for the EF Core model.
 - The repositories.
 - The mapping between the Domain enums and the stored lower-case values.
-- The `scaffold` command of the console tool.
 - A database role with fewer rights for the application. The one user that `compose.yaml` creates
   is a superuser.

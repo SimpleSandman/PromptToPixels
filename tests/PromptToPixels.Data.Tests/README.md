@@ -2,10 +2,11 @@
 
 Tests for [PromptToPixels.Data](../../src/PromptToPixels.Data/README.md), and for the two
 repository files that set up the local Postgres, [compose.yaml](../../compose.yaml) and
-[.env.example](../../.env.example). The scratch database tests, the runner and command tests, and
-the schema tests need the local Postgres server. The tests of names, hashes, lists, the embedded
-scripts, the test helpers, and the repository files run in process with no server. No test here is
-in the Benchmark category. A test run starts, stops, and removes no container, because the test
+[.env.example](../../.env.example). The scratch database tests, the runner and command tests, the
+schema tests, the scaffold tests, and the tests of the generated model need the local Postgres
+server. The tests of names, hashes, lists, the embedded scripts, generated file names, the root
+search, the writer, the test helpers, the project files, and the repository files run in process
+with no server. No test here is in the Benchmark category. A test run starts, stops, and removes no container, because the test
 command runs without asking and containers are the user's to start and stop.
 
 ## How to run
@@ -63,11 +64,12 @@ The `Benchmark` category is for tests that load and unload models on the real GP
 has none, so the filter leaves its count unchanged. The filter syntax and the Benchmark guard are
 described in the [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-03 on Windows, with the local Postgres running: 390 tests, all passed, none
+Observed on 2026-12-04 on Windows, with the local Postgres running: 511 tests, all passed, none
 skipped.
 
-The tests create and drop about forty scratch databases in one run, so this project is slower than
-the others. Every test that expects PostgreSQL to refuse a statement leaves one error line in the
+The tests create and drop 50 scratch databases in one run, 11 for the class fixtures and 39 in
+single tests, so this project is slower than the others. That number is counted from the code, not
+measured. Every test that expects PostgreSQL to refuse a statement leaves one error line in the
 log of the Postgres container. That is expected.
 
 ### The two failure messages
@@ -80,7 +82,7 @@ log of the Postgres container. That is expected.
   source, and the two likely causes: Postgres is not running, or the password in the connection
   string differs from `POSTGRES_PASSWORD` in `.env`. The original exception is the inner exception.
   The runner and command tests create their databases without this wrapping, so they fail with
-  Npgsql's own exception instead.
+  Npgsql's own exception instead, and so do the scaffold tests that create a database of their own.
 
 Neither message shows the connection string.
 
@@ -101,13 +103,26 @@ Neither message shows the connection string.
 | [EmbeddedSchemaScriptsTests](Schema/EmbeddedSchemaScriptsTests.cs) | The embedded scripts | Exactly the two scripts, by file name and in order. They pass the list rules. Every character is a line break or printable ASCII. No skip phrase. Each hash equals its pinned literal. |
 | [SkipPhrasesTests](Schema/SkipPhrasesTests.cs) | `SkipPhrases.Find`, a test helper | Ten texts: each phrase, lower case, runs of spaces, a line feed or a tab between the words, a phrase in a comment, neither phrase, and both in a fixed order. |
 | [SchemaScriptRunnerTests](Schema/SchemaScriptRunnerTests.cs) | `SchemaScriptRunner.ApplyAsync` on empty scratch databases | A first run applies and records both scripts with their hashes. A second run applies nothing, and an added script alone is applied. An empty list creates nothing. A failed statement rolls back its script, stops the run, and keeps earlier scripts. A first script without the journal, a journal insert that fails, a changed script, an unknown journal row, and a pending script before an applied one are each refused by their rule. Line endings alone are no change. A bad name fails with no connection. A time at +02:00 is stored in UTC. A dropped journal fails at the second script. The argument checks. |
-| [SchemaToolCommandTests](Schema/SchemaToolCommandTests.cs) | `SchemaToolCommand` | Every outcome's exact lines and exit code: usage for four kinds of wrong arguments, checked before the connection string, a missing connection string, both scripts then nothing to apply, a failed script after an applied one, three journal rules, a wrong password with `28P01`, and a server that cannot be reached. Neither password appears in the output. Null arguments and output are refused. Five pairs for `ChooseConnectionString`, and the key as a literal. |
+| [SchemaToolCommandTests](Schema/SchemaToolCommandTests.cs) | `SchemaToolCommand`, its arguments and `apply` | Every outcome's exact lines and exit code: usage for six kinds of wrong arguments, checked before the connection string, a missing connection string, both scripts then nothing to apply, a failed script after an applied one, three journal rules, a wrong password with `28P01`, and a server that cannot be reached. Neither password appears in the output. Null arguments and output, and a null or empty start folder, are refused. Five pairs for `ChooseConnectionString`, and the key as a literal. |
 | [SchemaShapeTests](Schema/SchemaShapeTests.cs) | The tables the scripts create, read from the catalogs | The four tables in `public` and in no other schema. All 34 columns with their type and nullability, and no other column. `job_events.id` is the only identity column, generated `ALWAYS`. The 19 constraint names, table by table. |
 | [JobsConstraintTests](Schema/JobsConstraintTests.cs) | `jobs` | Each status, three other statuses, a seed of 0 and the largest `bigint`, a negative seed, seven required columns, the optional columns, a repeated id, and two values left to the application. |
 | [JobStagesConstraintTests](Schema/JobStagesConstraintTests.cs) | `job_stages` | Each type with its sequence, four wrong sequences, two types outside the list, each status, three other statuses, attempt counts of 0, 3, and -1, both reasons on a failed stage, two other reasons, a reason on four other statuses, five required columns, all ten optional columns, a repeated stage, and a missing job. |
 | [JobEventsConstraintTests](Schema/JobEventsConstraintTests.cs) | `job_events` | Both kinds of entry, the wrong status list for each, a type outside the list reported before the foreign key, a missing stage, a missing job, five required columns, a supplied `id` refused with `428C9`, increasing ids, and equal statuses accepted. |
 | [SchemaDeleteTests](Schema/SchemaDeleteTests.cs) | The three foreign keys on delete | A job with a stage, a job with an entry, and a stage with an entry cannot be deleted. A lone job is deleted. Entries, stages, then the job, leaves no row. |
 | [SchemaJournalTests](Schema/SchemaJournalTests.cs) | `schema_journal` | A valid row, six hashes of other shapes, three required columns, a repeated name, and the fixture's two rows with their hashes and the fixed time. |
+| [GeneratedFileTests](Scaffolding/GeneratedFileTests.cs) | `GeneratedFile` | A null, empty, or blank name, a name with `/` or `\`, and `.` and `..` are refused naming `name`. A null text is refused and an empty one kept. Both values come back unchanged, a carriage return and line feed included. |
+| [ModelScaffolderTests](Scaffolding/ModelScaffolderTests.cs) | `ModelScaffolder` against the local Postgres | The four constants. Exactly `Job.cs`, `JobEvent.cs`, `JobStage.cs`, and `PromptToPixelsDbContext.cs`, in that order. Each file holds the model namespace and a partial class of its name, and the context holds `OnModelCreatingPartial`. No file holds `OnConfiguring`, `UseNpgsql`, a connection string keyword, the scratch prefix, the test password, the journal, or a mapping attribute. `Job.cs` holds `string? RequestedBy`. A second scaffold through `ScaffoldAsync` gives the same names and texts. Both methods refuse a null, empty, or blank connection string. |
+| [RepositoryLocatorTests](Scaffolding/RepositoryLocatorTests.cs) | `RepositoryLocator` | The three constants. The marker in the start folder, two levels up, and in two folders above, where the nearer wins. A trailing separator. Null when nothing is found. A marker in the filesystem root returns the root as written. The argument checks. A real search from the test output folder finds the Data project file. |
+| [GeneratedModelWriterTests](Scaffolding/GeneratedModelWriterTests.cs) | `GeneratedModelWriter.Write` on the real file system | Six argument checks and two names equal with case ignored, each creating nothing. A missing folder two levels down is created. Exact bytes: UTF-8, no byte order mark, line endings kept. A longer file is replaced, and an empty text gives zero bytes. Both lists in ordinal order. An existing file is reported and kept, a file in other case is not reported, and a subfolder is not touched. A second identical write changes nothing. |
+| [SchemaToolScaffoldCommandTests](Scaffolding/SchemaToolScaffoldCommandTests.cs) | The `scaffold` command, in temporary roots | Two runs write the four files, equal to a fresh scaffold, with the same bytes the second time, and no path, backslash, or scratch name in the output. An old file is reported and kept, with exit code 1. No connection string, no root, and no Data project file each give their line alone and exit code 2, checked in that order. A server that cannot be reached and a wrong password with `28P01` give exit code 1 and write nothing, and neither password appears. |
+| [TempRepositoryTests](Scaffolding/TempRepositoryTests.cs) | `TempRepository`, a test helper | A search from its start folder stops at its own root. Without the Data project file, only the solution file is there. `Dispose` removes the root. |
+| [ScaffoldLeftoverTests](Scaffolding/ScaffoldLeftoverTests.cs) | That `ScaffoldAsync` drops its scratch database | The scratch databases on the server are the same before and after one scaffold. |
+| [PackageReferenceCheckTests](Scaffolding/PackageReferenceCheckTests.cs) | `PackageReferenceCheck`, a test helper, and three project files | Eight literal project texts for the private form and two for a plain reference. Data references the design package privately, and SchemaTool and Data.Tests reference it plainly. |
+| [GeneratedModelComparisonTests](Persistence/GeneratedModelComparisonTests.cs) | `GeneratedModelComparison`, a test helper | Equal and empty lists. Missing, extra, and changed files, with the first different line, also when one text has a line more. Five line ending forms and a leading byte order mark on either side are no difference. A byte order mark inside a line, a trailing space, and a missing final line ending are. Three differences sorted by name, names in other case, null lists, and `Normalize` itself. |
+| [GeneratedModelFolderTests](Persistence/GeneratedModelFolderTests.cs) | `GeneratedModelFolder.Read`, a test helper | A missing folder reads as empty. Files sorted by name with their texts, and a subfolder left out. A file with a byte order mark compares equal. |
+| [GeneratedModelDriftTests](Persistence/GeneratedModelDriftTests.cs) | The files in `src/PromptToPixels.Data/Persistence/Generated` | They equal a fresh scaffold. A failure names the command to run and lists the differences. |
+| [GeneratedContextTests](Persistence/GeneratedContextTests.cs) | The generated `PromptToPixelsDbContext` against the local Postgres | A context from options with `UseNpgsql` counts zero rows in each entity set. The model's 31 table and column pairs equal the catalog's. Its tables are exactly the three job tables. |
+| [DataPublicSurfaceTests](Persistence/DataPublicSurfaceTests.cs) | The public surface of the Data assembly | No public or protected signature names the design package's assembly. As a control, the same scan finds EF Core. |
 | [ComposeVariablesTests](RepoFiles/ComposeVariablesTests.cs) | `ComposeVariables.Find`, a test helper | Twenty texts: each operator after a name, a nested reference, `$$` before a name or a brace, a reference without braces, repeated names, and cut-off text such as `$`, `${`, and `${A`. |
 | [EnvTemplateTests](RepoFiles/EnvTemplateTests.cs) | `EnvTemplate.Parse`, a test helper | Empty text, comments and blank lines, empty and set values, trimming, a second `=`, carriage return and line feed endings, four malformed lines, and a name twice. |
 | [RepoFileTextTests](RepoFiles/RepoFileTextTests.cs) | `RepoFileText.CodeLines`, a test helper | A comment line and an empty line are left out, an indented line is trimmed, an indented comment is left out, and a `#` after other text is kept. |
@@ -120,17 +135,44 @@ Neither message shows the connection string.
   `TestDatabase`, and the two fixtures, in the namespace `PromptToPixels.Data.Tests.Scratch`.
   `Schema/` tests `Schema/` in the source project and the tables the scripts create, and holds the
   helpers `FixedTime`, `SchemaRow`, `SchemaQuery`, `SchemaAssert`, `JournalEntry`, and
-  `SkipPhrases`, in the namespace `PromptToPixels.Data.Tests.Schema`. `RepoFiles/` holds the
-  helpers and tests for the two repository files.
+  `SkipPhrases`, in the namespace `PromptToPixels.Data.Tests.Schema`. `Scaffolding/` tests
+  `Scaffolding/` in the source project and the `scaffold` command, and holds
+  `ScaffoldedModelFixture`, `TempRepository`, `PackageReferenceCheck`, and
+  `SerialDatabaseCollection`, in the namespace `PromptToPixels.Data.Tests.Scaffolding`.
+  `Persistence/` tests the generated model and holds `GeneratedModelComparison`,
+  `GeneratedModelFolder`, and `PublicSurface`, in the namespace
+  `PromptToPixels.Data.Tests.Persistence`. `RepoFiles/` holds the helpers and tests for the two
+  repository files.
 - **Comments**: every test class has a summary and an "Interview angle" remark. Every test has a
   comment that starts with "Proves". See rule 4 in [CLAUDE.md](../../CLAUDE.md).
-- **Two fixtures, one database per class**: a class that needs an empty database names
+- **Two database fixtures, one database per class**: a class that needs an empty database names
   [ScratchDatabaseFixture](Scratch/ScratchDatabaseFixture.cs) in `IClassFixture`, and a class that
   tests the tables names [SchemaDatabaseFixture](Scratch/SchemaDatabaseFixture.cs), which applies
   the embedded scripts with the fixed time. Each creates one scratch database before the class's
   first test and drops it after the last, so classes cannot disturb each other or the development
   database. A test that needs a database of its own, as every runner and command test does,
-  creates it with `await using`, so it is dropped even when an assertion fails.
+  creates it with `await using`, so it is dropped even when an assertion fails. A class that needs
+  the files of a fresh scaffold names [ScaffoldedModelFixture](Scaffolding/ScaffoldedModelFixture.cs),
+  described under Fixtures.
+- **A temporary root for every scaffold that can reach a server**: the `scaffold` command writes
+  into the repository root it finds. A test that runs it with a connection string that can connect
+  starts it from the start folder of a [TempRepository](Scaffolding/TempRepository.cs): a folder
+  under the test output folder, named `scaffold-command-` and a new GUID, with an empty
+  `PromptToPixels.slnx` of its own, so the search stops there. Its constructor runs the real
+  search and throws when it does not stop at its own root, and `Dispose` removes the folder. A test
+  that expects no root starts from the filesystem root with the connection string that leads
+  nowhere, and every `apply` test passes the filesystem root too. Both rest on one assumption: the
+  filesystem root holds no `PromptToPixels.slnx`. No test creates, changes, or deletes anything
+  under `src/`. The drift test, the real root search, and the project file tests only read there.
+- **One serial collection**: [ScaffoldLeftoverTests](Scaffolding/ScaffoldLeftoverTests.cs) lists
+  the scratch databases on the server before and after a scaffold. Other classes create and drop
+  scratch databases in parallel, so it is the only member of
+  [SerialDatabaseCollection](Scaffolding/SerialDatabaseCollection.cs), which sets
+  `DisableParallelization`, and no other test of the assembly runs at the same time.
+- **Generated text stays out of the log**: no generated text, and no bytes made from it, is passed
+  to an assert method. Each check on it goes into a local `bool` first, and the failure message
+  names the file and the fragment. `GeneratedModelComparison` reports file names and line numbers
+  only, so the drift test's failure message never holds generated text.
 - **One rule per refused row**: every schema test inserts its own job with a new id, starting from
   the valid row of the test data and changing one column. Every refused row breaks exactly one
   constraint, so the constraint the server names is never a matter of order. A refusal is asserted
@@ -149,19 +191,22 @@ Neither message shows the connection string.
 - **Secrets out of assertions**: a failed `Assert.Equal`, `Assert.Contains`, or
   `Assert.DoesNotContain` prints its arguments. So a test that compares or searches a secret stores
   the result in a local `bool` and asserts on that, and no connection string, connection string
-  builder, or password is passed to an assert method. The wrong-password command test checks both
-  passwords before it compares any line. The settings tests use plain words such as
+  builder, or password is passed to an assert method. The two wrong-password command tests check
+  both passwords before they compare any line. The settings tests use plain words such as
   `value-from-environment` instead of connection strings.
 - **Repository files from the output folder**: the project file copies `compose.yaml` and
   `.env.example` to `RepoFiles` under the output folder, and
-  [RepoFileText](RepoFiles/RepoFileText.cs) reads them there, so the tests never search for the
-  repository.
+  [RepoFileText](RepoFiles/RepoFileText.cs) reads them there, so the tests of those two files
+  never search for the repository. The drift test, the real root search, and the project file
+  tests do search for it with `RepositoryLocator`, and only read there.
 - **Special characters**: line feeds, carriage returns, tabs, the byte order mark, and characters
   outside ASCII are `const char` values built from their numbers with a cast, so no file holds an
   escape sequence for them and every file stays ASCII.
 - **Literal expectations**: expected values, hashes, and messages are literals, not read from the
-  code under test. The one exception is the wrong-password test of `ScratchDatabaseTests`, which
-  expects the "could not connect" message for whichever source the machine uses.
+  code under test. There are two exceptions. The wrong-password test of `ScratchDatabaseTests`
+  expects the "could not connect" message for whichever source the machine uses. The drift test,
+  the second-scaffold test, and the first scaffold command test compare files with a fresh
+  scaffold from the same code, because the generated text is not written out as a literal.
 - **Boundary tests**: a scratch name is tested with one digit too few and one too many, a script
   hash with 63 and 65 digits, and a seed and an attempt count at 0 and at -1.
 - **Culture-sensitive tests**: none. Every text compare and sort names an ordinal comparison, and
@@ -173,8 +218,14 @@ No fixture files. The two repository files read by the tests are the committed `
 `.env.example`, and the template holds no value. The schema scripts are read from the Data
 assembly. The guard, runner, and command tests use a connection string that leads to port 1 on the
 loopback address, where no server listens, and that holds no password. The wrong-password tests
-build their password from `wrong-` and a new GUID. The wrong-password command test points at an
+build their password from `wrong-` and a new GUID. The two wrong-password command tests point at an
 empty scratch database, so the command can never reach the development database.
+
+[ScaffoldedModelFixture](Scaffolding/ScaffoldedModelFixture.cs) is a class fixture, not a file. It
+creates a scratch database with the schema, scaffolds the model from it once for the class, keeps
+the generated files in memory, and drops the database before the first test runs. The scaffold
+command tests write only into temporary roots under the test output folder. The project texts of
+the package reference tests are literals in the test code.
 
 ## Toolchain
 
@@ -189,8 +240,11 @@ empty scratch database, so the command can never reach the development database.
 - `<UserSecretsId>prompttopixels-dev</UserSecretsId>` names the user's secrets file. The id is not a
   secret. PromptToPixels.SchemaTool carries the same id.
 - Two `None` items with `Link` copy the repository files to `RepoFiles` under the output folder.
-- One project reference, to `PromptToPixels.Data`. The tests use Npgsql's types through it, with no
-  package reference of their own.
+- One project reference, to `PromptToPixels.Data`. The tests use Npgsql's and EF Core's types
+  through it.
+- `Microsoft.EntityFrameworkCore.Design` 10.0.15, a plain reference. Data references the design
+  package privately, so it does not flow here, and the tests run Data's scaffolding code, so this
+  project brings the package itself.
 - Targets `net10.0` with nullable reference types and implicit usings on.
 
 ## Not covered yet
@@ -221,3 +275,19 @@ These gaps exist today. Nothing in this list is tested.
 - That no transaction is begun by the scratch database commands, that the runner sends only its
   three constant texts and the scripts' own, and that no member writes a connection string to a
   message, are checked by reading the code.
+- `ModelScaffolder.ScaffoldAsync` dropping its scratch database when scaffolding throws. Nothing in
+  a test can make the scaffold fail after the database exists.
+- The `InvalidOperationException` of `ModelScaffolder` for a provider assembly that names no
+  design-time services.
+- The `scaffold` command's line for a failed schema script, which the embedded scripts cannot
+  reach.
+- That the `scaffold` command lets any exception other than a failed script or an Npgsql error
+  pass.
+- An Npgsql error that the scaffolder itself throws after the scratch database exists.
+- `GeneratedModelComparison.Compare` with a name twice in one list. Each list is taken to hold a
+  name once.
+- The leftover check of `ScaffoldLeftoverTests` is exact only while nothing outside this test run
+  creates scratch databases on the same server.
+- That `ModelScaffolder` writes no file and nothing to the console and puts no connection string
+  into a message of its own, and that the scaffolding code names no type from a namespace that ends
+  in `.Internal`, are checked by reading the code and by the build.
