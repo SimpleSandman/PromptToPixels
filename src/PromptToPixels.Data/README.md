@@ -21,6 +21,9 @@ yet.
   dropping to names of the scratch shape.
 - The generated EF Core model: the context `PromptToPixelsDbContext` and the entity classes `Job`,
   `JobStage`, and `JobEvent`, in `Persistence/Generated`, written by the `scaffold` command.
+- The hand-written half of that model, in two files in `Persistence/` beside `Generated/`: a
+  partial `Job` with the property `Xmin`, and a partial `PromptToPixelsDbContext` whose
+  `OnModelCreatingPartial` maps it as the concurrency token of the job row.
 - `ModelScaffolder` asks EF Core's scaffolding service for the model of the three job tables, in
   memory, from a scratch database. `GeneratedModelWriter` writes the files, and
   `RepositoryLocator` finds the repository root.
@@ -33,6 +36,7 @@ yet.
 | `Schema/` | The rules for a list of scripts, the hash, the runner, and the logic of the console's two commands | [SchemaScriptRunner](Schema/SchemaScriptRunner.cs), [SchemaScriptList](Schema/SchemaScriptList.cs), [SchemaScriptName](Schema/SchemaScriptName.cs), [SchemaScriptHash](Schema/SchemaScriptHash.cs), [SchemaScriptException](Schema/SchemaScriptException.cs), [EmbeddedSchemaScripts](Schema/EmbeddedSchemaScripts.cs), [SchemaToolCommand](Schema/SchemaToolCommand.cs) |
 | `Scratch/` | Naming, creating, and dropping scratch databases | [ScratchDatabase](Scratch/ScratchDatabase.cs), [ScratchDatabaseName](Scratch/ScratchDatabaseName.cs) |
 | `Scaffolding/` | Generating the EF Core model from a scratch database, writing its files, and finding the repository root | [ModelScaffolder](Scaffolding/ModelScaffolder.cs), [GeneratedFile](Scaffolding/GeneratedFile.cs), [GeneratedModelWriter](Scaffolding/GeneratedModelWriter.cs), [GeneratedModelWriteResult](Scaffolding/GeneratedModelWriteResult.cs), [RepositoryLocator](Scaffolding/RepositoryLocator.cs) |
+| `Persistence/` | The hand-written halves of the generated context and of `Job`: the concurrency token of the job row | [PromptToPixelsDbContext](Persistence/PromptToPixelsDbContext.cs), [Job](Persistence/Job.cs) |
 | `Persistence/Generated/` | The generated EF Core model. Generated files only, written by the `scaffold` command | [PromptToPixelsDbContext](Persistence/Generated/PromptToPixelsDbContext.cs), [Job](Persistence/Generated/Job.cs), [JobStage](Persistence/Generated/JobStage.cs), [JobEvent](Persistence/Generated/JobEvent.cs) |
 
 ## How it works
@@ -178,6 +182,25 @@ on the job and the sequence as a unique index, the three foreign keys by their c
 and `job_events.id` as an identity column. The CHECK constraints are not part of the model. The
 database enforces them.
 
+### The concurrency token
+
+The job row carries a concurrency token, `Job.Xmin`, mapped in `OnModelCreatingPartial` with
+`IsRowVersion()`. It holds `xmin`, a system column of PostgreSQL. An insert sets it, and an update
+in a later transaction changes it, also when no column value changes. No schema script declares
+it and `information_schema.columns` does not list it, so the model maps one column more than the
+catalog shows. `JobStage` and `JobEvent` carry no token.
+
+When EF Core sends an update of the job row, it compares the token's original value, the one it
+read, with the row's value. A save whose update matches no row throws
+`DbUpdateConcurrencyException`, and nothing of that save is stored, also not the stage rows it
+changed. A context that loads the job again can then save.
+
+The tests show how the value comes back. After a load, an insert, and an update, the entity holds
+the row's current `xmin`, so the same context can save a second change. An entity that a context
+attaches without loading takes its token from the property's value at the attach, and when a
+test replaced the token's original value on a loaded entity, the update compared the row with
+the replaced value.
+
 ## Design decisions
 
 | Decision | Reason | Tradeoff |
@@ -208,6 +231,9 @@ database enforces them.
 | A file the scaffolder no longer returns is reported, not deleted | The writer cannot tell a stale generated file from one a person put there. | The file waits for a hand delete, and the command exits with 1 until it is gone. |
 | The root is found from the program's own folder, not from the working directory | A run started from any folder writes into the repository the program was built in. | `scaffold` works only from a build inside the repository. |
 | The root search exists twice in the repository, here and in Harness | Data does not reference Harness. | Two copies of one search to keep in step. This one returns null where the Harness one throws. |
+| The concurrency token is PostgreSQL's `xmin`, not a column of its own | PostgreSQL sets it on the insert and changes it on an update in a later transaction, so no schema script holds a version column and no code has to raise one. | It moves only when the job row itself is updated, so a save that changes only stage rows is not guarded. The model maps one column more than `information_schema` lists. |
+| The token is mapped with the Fluent API in `OnModelCreatingPartial`, not with an attribute | The scaffold puts every other mapping in the context and none in attributes, so the whole model is configured in one form. | `Job.cs` alone does not show that `Xmin` is a token: the context file has to be read too. |
+| The property is named `Xmin`, after the column it maps to | A reader sees which value it holds, and the name does not suggest a version number that code raises. | The name is a PostgreSQL term, so code that uses the entity sees a database detail. |
 
 ## Known limits
 
@@ -231,6 +257,23 @@ database enforces them.
 - Every Npgsql error in `scaffold` is written with the line for a database that could not be
   reached, also when the server answered and refused a statement. The PostgreSQL error code at the
   end of the line tells the two apart.
+- The token does not see a save that changes only stage rows: two contexts that each change a
+  different stage of one job both succeed, and the job row's `xmin` stays the same. So the code
+  that saves a job has to update the job row on every save, for example by marking a property of
+  the job as modified, and that code is not built.
+- A save after a property of the job was assigned the value it already held updates nothing: it
+  returns 0 and `xmin` does not move. A property marked as modified makes the save update the row
+  and move `xmin`, even when no value changed.
+- Two updates of the job row inside one transaction, with no savepoint between them, leave the
+  same `xmin`. Two saves of one context inside a transaction that the context began each gave the
+  row a new `xmin`. EF Core's documentation says it creates a savepoint before each such save.
+- A `jsonb` column returns the value, not the text: white space and the order of the keys change,
+  and of a duplicate key only the last value is kept. Stored JSON has to be compared by value.
+- The text `null` and a C# null are stored differently: the text as JSON null, a C# null as SQL
+  NULL. A text that is not JSON is refused with SQLSTATE `22P02`, and the save stores nothing.
+- A time must have the kind Utc. A time of kind Local or Unspecified is refused with a
+  `DbUpdateException` around an `ArgumentException`, and nothing is stored. A seventh decimal digit
+  of the seconds is cut, not rounded, so a time comes back unchanged only in whole microseconds.
 
 ## Dependencies
 
@@ -274,9 +317,9 @@ The tests, and the local Postgres that many of them need, are described in the
 
 Nothing in this list exists today.
 
-- Hand-written partial classes in `Persistence`.
-- A concurrency token for the EF Core model.
 - The repositories.
+- Code that updates the job row on every save, so that the token also guards a save that changes
+  only stage rows.
 - The mapping between the Domain enums and the stored lower-case values.
 - A database role with fewer rights for the application. The one user that `compose.yaml` creates
   is a superuser.

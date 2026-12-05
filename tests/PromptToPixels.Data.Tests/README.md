@@ -3,8 +3,8 @@
 Tests for [PromptToPixels.Data](../../src/PromptToPixels.Data/README.md), and for the two
 repository files that set up the local Postgres, [compose.yaml](../../compose.yaml) and
 [.env.example](../../.env.example). The scratch database tests, the runner and command tests, the
-schema tests, the scaffold tests, and the tests of the generated model need the local Postgres
-server. The tests of names, hashes, lists, the embedded scripts, generated file names, the root
+schema tests, the scaffold tests, and the tests of the generated model and of what it stores need
+the local Postgres server. The tests of names, hashes, lists, the embedded scripts, generated file names, the root
 search, the writer, the test helpers, the project files, and the repository files run in process
 with no server. No test here is in the Benchmark category. A test run starts, stops, and removes no container, because the test
 command runs without asking and containers are the user's to start and stop.
@@ -64,10 +64,10 @@ The `Benchmark` category is for tests that load and unload models on the real GP
 has none, so the filter leaves its count unchanged. The filter syntax and the Benchmark guard are
 described in the [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-04 on Windows, with the local Postgres running: 511 tests, all passed, none
+Observed on 2026-12-05 on Windows, with the local Postgres running: 558 tests, all passed, none
 skipped.
 
-The tests create and drop 50 scratch databases in one run, 11 for the class fixtures and 39 in
+The tests create and drop 56 scratch databases in one run, 17 for the class fixtures and 39 in
 single tests, so this project is slower than the others. That number is counted from the code, not
 measured. Every test that expects PostgreSQL to refuse a statement leaves one error line in the
 log of the Postgres container. That is expected.
@@ -121,8 +121,15 @@ Neither message shows the connection string.
 | [GeneratedModelComparisonTests](Persistence/GeneratedModelComparisonTests.cs) | `GeneratedModelComparison`, a test helper | Equal and empty lists. Missing, extra, and changed files, with the first different line, also when one text has a line more. Five line ending forms and a leading byte order mark on either side are no difference. A byte order mark inside a line, a trailing space, and a missing final line ending are. Three differences sorted by name, names in other case, null lists, and `Normalize` itself. |
 | [GeneratedModelFolderTests](Persistence/GeneratedModelFolderTests.cs) | `GeneratedModelFolder.Read`, a test helper | A missing folder reads as empty. Files sorted by name with their texts, and a subfolder left out. A file with a byte order mark compares equal. |
 | [GeneratedModelDriftTests](Persistence/GeneratedModelDriftTests.cs) | The files in `src/PromptToPixels.Data/Persistence/Generated` | They equal a fresh scaffold. A failure names the command to run and lists the differences. |
-| [GeneratedContextTests](Persistence/GeneratedContextTests.cs) | The generated `PromptToPixelsDbContext` against the local Postgres | A context from options with `UseNpgsql` counts zero rows in each entity set. The model's 31 table and column pairs equal the catalog's. Its tables are exactly the three job tables. |
+| [GeneratedContextTests](Persistence/GeneratedContextTests.cs) | The generated `PromptToPixelsDbContext` against the local Postgres | A context from options with `UseNpgsql` counts zero rows in each entity set. The model maps the catalog's 31 table and column pairs plus `jobs.xmin`: 32 pairs. Its tables are exactly the three job tables. |
 | [DataPublicSurfaceTests](Persistence/DataPublicSurfaceTests.cs) | The public surface of the Data assembly | No public or protected signature names the design package's assembly. As a control, the same scan finds EF Core. |
+| [PersistenceRowsTests](Persistence/PersistenceRowsTests.cs) | `PersistenceRows`, a test helper | The job and its three stages against literals, every optional value empty. A stored job gives one job row and three stage rows. Two reads of `xmin` agree, a touch by SQL changes one row and moves `xmin`, and a touch of an unknown id changes none. |
+| [JsonMeaningTests](Persistence/JsonMeaningTests.cs) | `JsonMeaning`, a test helper | The same text, keys in another order, another value, an array in another order, and JSON null against itself and against an empty object. |
+| [JobTokenModelTests](Persistence/JobTokenModelTests.cs) | The concurrency token in the model | `Job.Xmin` is a public `uint`, maps to the column `xmin`, is a concurrency token, and is generated on add and update. `Job` has exactly one token, and `JobStage` and `JobEvent` have none. |
+| [JobTokenSaveTests](Persistence/JobTokenSaveTests.cs) | `Job.Xmin` around a save | After an insert, a load, and an update, the entity holds the row's `xmin`, and a second save of the same context succeeds. A value assigned again saves nothing and leaves `xmin` (observed). A property marked modified updates the row. Two plain updates in one transaction keep one `xmin`, and two saves of a context in one transaction give two values (observed). |
+| [JobTokenConflictTests](Persistence/JobTokenConflictTests.cs) | Conflicts on the job row | An out-of-date token throws `DbUpdateConcurrencyException`. Changes to two different stages from two contexts both succeed and leave `xmin`. With the job row updated in both saves, the second fails as a whole. A fresh load after a conflict saves. An attached job with an old token fails, and with the current one succeeds. A replaced original value of the token is the one compared (observed). |
+| [StoredJsonTests](Persistence/StoredJsonTests.cs) | The three `jsonb` columns of a stage | An object comes back with the same meaning in other text, on each column. A duplicate key keeps its last value. A C# null is SQL NULL, and the text `null` is JSON null. Three texts that are not JSON are refused with `22P02` inside a `DbUpdateException`, and nothing is stored. |
+| [StoredTimeTests](Persistence/StoredTimeTests.cs) | The six `timestamptz` columns of the model | Each returns a Utc time with its kind and ticks. Local and Unspecified are refused with a `DbUpdateException` around an `ArgumentException` (observed). A seventh digit is cut (observed), and whole microseconds come back unchanged. |
 | [ComposeVariablesTests](RepoFiles/ComposeVariablesTests.cs) | `ComposeVariables.Find`, a test helper | Twenty texts: each operator after a name, a nested reference, `$$` before a name or a brace, a reference without braces, repeated names, and cut-off text such as `$`, `${`, and `${A`. |
 | [EnvTemplateTests](RepoFiles/EnvTemplateTests.cs) | `EnvTemplate.Parse`, a test helper | Empty text, comments and blank lines, empty and set values, trimming, a second `=`, carriage return and line feed endings, four malformed lines, and a name twice. |
 | [RepoFileTextTests](RepoFiles/RepoFileTextTests.cs) | `RepoFileText.CodeLines`, a test helper | A comment line and an empty line are left out, an indented line is trimmed, an indented comment is left out, and a `#` after other text is kept. |
@@ -139,9 +146,9 @@ Neither message shows the connection string.
   `Scaffolding/` in the source project and the `scaffold` command, and holds
   `ScaffoldedModelFixture`, `TempRepository`, `PackageReferenceCheck`, and
   `SerialDatabaseCollection`, in the namespace `PromptToPixels.Data.Tests.Scaffolding`.
-  `Persistence/` tests the generated model and holds `GeneratedModelComparison`,
-  `GeneratedModelFolder`, and `PublicSurface`, in the namespace
-  `PromptToPixels.Data.Tests.Persistence`. `RepoFiles/` holds the helpers and tests for the two
+  `Persistence/` tests the generated model, its hand-written half, and what it stores, and holds
+  `GeneratedModelComparison`, `GeneratedModelFolder`, `PublicSurface`, `PersistenceRows`, and
+  `JsonMeaning`, in the namespace `PromptToPixels.Data.Tests.Persistence`. `RepoFiles/` holds the helpers and tests for the two
   repository files.
 - **Comments**: every test class has a summary and an "Interview angle" remark. Every test has a
   comment that starts with "Proves". See rule 4 in [CLAUDE.md](../../CLAUDE.md).
@@ -179,7 +186,22 @@ Neither message shows the connection string.
   by its error code and by the constraint name, or the column name for a NULL.
 - **Rules, not messages**: the runner and list tests assert the rule and the script names of a
   `SchemaScriptException`, never the wording of its message. The command tests compare every line
-  written with literal lines.
+  written with literal lines. The persistence tests assert an exception's type and, for a
+  `PostgresException`, its SQLSTATE, never the message of an exception from EF Core or Npgsql.
+- **Write through EF Core, check by SQL**: the persistence tests write and read through contexts
+  from `PersistenceRows.CreateContext`, read a stored value back with a second context, so nothing
+  comes from another context's memory, and check stored values by SQL through `SchemaQuery`, on a
+  connection of its own.
+- **One job per test**: each persistence test makes a job id of its own, so the tests of one class
+  do not meet in the class's shared database.
+- **JSON by meaning**: a `jsonb` value read back is compared with
+  [JsonMeaning](Persistence/JsonMeaning.cs), never as text, and the result goes into a local
+  `bool`, so a failure never prints the JSON.
+- **Observation tests**: a test of behavior that no documentation page describes. It lists the
+  possible results, asserts the one that was seen, and its comment says which result was seen, on
+  which date, and with which versions of EF Core, Npgsql, and PostgreSQL, and that the behavior is
+  observed, not documented. Such a test compares exception types with `GetType()`, so a failure
+  prints type names only.
 - **Typed parameters**: every value a test sends to the server is a parameter with its type set,
   a NULL included. Table and column names come only from literals in test code.
 - **One fixed time**: [FixedTime](Schema/FixedTime.cs) holds 2026-01-02 03:04:05 UTC, the time the
@@ -224,7 +246,10 @@ empty scratch database, so the command can never reach the development database.
 [ScaffoldedModelFixture](Scaffolding/ScaffoldedModelFixture.cs) is a class fixture, not a file. It
 creates a scratch database with the schema, scaffolds the model from it once for the class, keeps
 the generated files in memory, and drops the database before the first test runs. The scaffold
-command tests write only into temporary roots under the test output folder. The project texts of
+command tests write only into temporary roots under the test output folder. The persistence tests
+build their jobs in code with [PersistenceRows](Persistence/PersistenceRows.cs), from the same
+values as the schema test rows, so no fixture file holds them. The number of scratch databases a
+run creates, 56, is given under How to run. The project texts of
 the package reference tests are literals in the test code.
 
 ## Toolchain
@@ -291,3 +316,13 @@ These gaps exist today. Nothing in this list is tested.
 - That `ModelScaffolder` writes no file and nothing to the console and puts no connection string
   into a message of its own, and that the scaffolding code names no type from a namespace that ends
   in `.Internal`, are checked by reading the code and by the build.
+- A delete with an out-of-date token. Only updates are tested.
+- The `AutoSavepointsEnabled` setting switched off. Every transaction test runs with the default.
+- A save of a job that another context deleted first.
+- `Update` of a job that no context loaded. Only `Attach` is tested.
+- JSON that is not an object at the top level, or that holds characters outside ASCII or escape
+  sequences.
+- Times far from the fixed time, such as `DateTime.MinValue` and `DateTime.MaxValue`.
+- The entity's `Xmin` after a save that failed.
+- That the hand-written files hold no attribute, no column name, and no column type, and that
+  `JobStage` and `JobEvent` have no hand-written half, are checked by reading the code.
