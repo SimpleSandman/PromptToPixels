@@ -10,14 +10,15 @@ namespace PromptToPixels.Data.Tests.Persistence;
 
 /// <summary>
 /// Tests the generated PromptToPixelsDbContext against a scratch database with the schema: it opens and queries each
-/// entity set, and its model maps exactly the tables and columns the server's catalog reports.
+/// entity set, and its model maps every table and column the server's catalog reports for the three job tables, plus
+/// the one system column that the job's concurrency token reads.
 /// </summary>
 /// <remarks>
 /// Interview angle: checking a generated model against the database, not against itself. The drift test shows that the
 /// files equal a fresh scaffold, but a scaffold could still map the wrong thing. Here the context is built from options
 /// the way application code would build it, it runs real queries, and every table and column pair its model maps is
-/// compared with what information_schema lists for the three tables, so a column that the model drops, adds, or renames
-/// fails a test.
+/// compared with what information_schema lists for the three tables, plus jobs.xmin, which the hand-written half of the
+/// model adds. So a column that the model drops, adds, or renames fails a test.
 /// </remarks>
 public class GeneratedContextTests(SchemaDatabaseFixture fixture) : IClassFixture<SchemaDatabaseFixture>
 {
@@ -37,8 +38,11 @@ public class GeneratedContextTests(SchemaDatabaseFixture fixture) : IClassFixtur
         Assert.Equal(0, await context.Set<JobEvent>().CountAsync(TestContext.Current.CancellationToken));
     }
 
-    // Proves the sorted table.column pairs the model maps equal the sorted pairs the catalog lists for the three tables:
-    // 31 pairs.
+    // Proves the model maps the 31 table.column pairs the catalog lists for the three tables and one pair more,
+    // jobs.xmin: 32 pairs, which sorted equal the catalog's pairs with jobs.xmin added and sorted the same way. xmin is
+    // the PostgreSQL system column that the job's concurrency token reads, and no schema script declares it.
+    // information_schema.columns does not list it, as the 31 pairs on the catalog side show, so the model is the only
+    // side that holds it.
     [Fact]
     public async Task Model_TableColumnPairs_EqualCatalog()
     {
@@ -56,7 +60,9 @@ public class GeneratedContextTests(SchemaDatabaseFixture fixture) : IClassFixtur
             .ToArray();
 
         Assert.Equal(31, catalogPairs.Length);
-        Assert.Equal(catalogPairs, modelPairs);
+        Assert.Equal(32, modelPairs.Length);
+        string[] expectedModelPairs = catalogPairs.Append("jobs.xmin").Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(expectedModelPairs, modelPairs);
     }
 
     // Proves the distinct table names the model maps are exactly the three job tables, so the journal is not mapped.
