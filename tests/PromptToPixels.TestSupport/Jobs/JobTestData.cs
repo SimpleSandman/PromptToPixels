@@ -2,7 +2,7 @@ using System.Globalization;
 
 using PromptToPixels.Domain.Jobs;
 
-namespace PromptToPixels.Domain.Tests.Jobs;
+namespace PromptToPixels.TestSupport.Jobs;
 
 /// <summary>
 /// Fixed values and builders shared by the job tests: one ordinary request, fixed times, jobs in named states, stored
@@ -13,7 +13,7 @@ namespace PromptToPixels.Domain.Tests.Jobs;
 /// through the job's own methods, so a test starts from a state the rules can reach. Snapshots are the one way to start
 /// from a state they cannot reach, such as a terminal job with a running stage.
 /// </remarks>
-internal static class JobTestData
+public static class JobTestData
 {
     /// <summary>An ordinary original prompt inside the content scope.</summary>
     public const string Prompt = "a lighthouse on a cliff at sunset";

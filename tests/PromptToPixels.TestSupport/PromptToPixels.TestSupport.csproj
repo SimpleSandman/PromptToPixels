@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
+
+  <ItemGroup>
+    <!-- The helpers build and read the Domain job. This is a plain class library: it holds no tests and references
+         no package. -->
+    <ProjectReference Include="..\..\src\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+    <!-- The shared job test helpers: JobTestData, JobScenario, and JobCapture. -->
+    <ProjectReference Include="..\PromptToPixels.TestSupport\PromptToPixels.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>

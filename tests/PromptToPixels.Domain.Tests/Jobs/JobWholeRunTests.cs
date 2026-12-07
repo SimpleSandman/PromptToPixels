@@ -2,7 +2,7 @@ using PromptToPixels.Domain.Jobs;
 
 using Xunit;
 
-using static PromptToPixels.Domain.Tests.Jobs.JobTestData;
+using static PromptToPixels.TestSupport.Jobs.JobTestData;
 
 namespace PromptToPixels.Domain.Tests.Jobs;
 

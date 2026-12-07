@@ -1,6 +1,6 @@
 using PromptToPixels.Domain.Jobs;
 
-namespace PromptToPixels.Domain.Tests.Jobs;
+namespace PromptToPixels.TestSupport.Jobs;
 
 /// <summary>
 /// Every public value of a job at one moment, as one value that compares by content: the job's own values, the eight
@@ -12,7 +12,7 @@ namespace PromptToPixels.Domain.Tests.Jobs;
 /// as the instant. The stage and entry lists are kept in a <see cref="ValueList{T}"/>, which compares item by item, so the
 /// compiler-made record equality covers every member and no field can be left out of the comparison by hand.
 /// </remarks>
-internal sealed record JobCapture(
+public sealed record JobCapture(
     Guid Id,
     JobStatus Status,
     string OriginalPrompt,
@@ -48,7 +48,7 @@ internal sealed record JobCapture(
     }
 
     /// <summary>The eight public values of one stage.</summary>
-    internal sealed record StageValues(
+    public sealed record StageValues(
         StageType Type,
         int Sequence,
         StageStatus Status,
@@ -77,7 +77,7 @@ internal sealed record JobCapture(
     /// One pending entry: its kind, the stage for a stage entry (null for a job entry), the change, its time, and its
     /// message.
     /// </summary>
-    internal sealed record EntryValues(
+    public sealed record EntryValues(
         string Kind,
         StageType? Stage,
         string From,
@@ -113,7 +113,7 @@ internal sealed record JobCapture(
     /// A fixed list that is equal to another exactly when both hold equal items in the same order. A failed assertion
     /// prints its items.
     /// </summary>
-    internal sealed class ValueList<T> : IEquatable<ValueList<T>>
+    public sealed class ValueList<T> : IEquatable<ValueList<T>>
     {
         private readonly T[] _items;
 

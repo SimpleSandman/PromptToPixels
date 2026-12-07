@@ -45,7 +45,7 @@ Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
 | [ConcurrencyTokenTests](Jobs/ConcurrencyTokenTests.cs) | `ConcurrencyToken` | Equal values are equal by `Equals` and `==` and hash alike. Different values are not equal. |
 | [JobSurfaceTests](Jobs/JobSurfaceTests.cs) | The public surface of `Job` and `JobStage` | No public setter, no public constructor, no public `JobStage` method besides its getters, both lists are `ReadOnlyCollection<T>`, and the declared public members match a list written out by hand. |
 | [JobWholeRunTests](Jobs/JobWholeRunTests.cs) | Whole runs | Every stage succeeds: eight entries. Retries and skips: 11 entries and attempt counts 2, 2, and 0. Generate fails twice: eight entries, Caption never started, and nothing next. |
-| [JobCaptureTests](Jobs/JobCaptureTests.cs) | `JobCapture`, the test helper | Two captures of one job are equal and hash alike. Two jobs that differ only in the Caption stage's last error are not equal. A copy whose creation time shows the same instant at +02:00 is not equal. |
+| [JobCaptureTests](Jobs/JobCaptureTests.cs) | `JobCapture`, the test helper in PromptToPixels.TestSupport | Two captures of one job are equal and hash alike. Two jobs that differ only in the Caption stage's last error are not equal. A copy whose creation time shows the same instant at +02:00 is not equal. |
 | [JobRequestLimitsTests](Requests/JobRequestLimitsTests.cs) | `JobRequestLimits` | The prompt limit 2000, the smallest seed 0, and the largest seed 9223372036854775807, each written as a literal. |
 | [WorkflowNamesTests](Requests/WorkflowNamesTests.cs) | `WorkflowNames` | `text-to-image` is the default and the only entry, and the list is a `ReadOnlyCollection<string>`. |
 | [RatingTagsTests](Requests/RatingTagsTests.cs) | `RatingTags` | The four literal names, the entries of each list in order, and each list a `ReadOnlyCollection<string>`. |
@@ -60,19 +60,21 @@ Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
   `WholeRun_`.
 - **Layout**: `Jobs/` here tests `Jobs/` in the source project, in the namespace
   `PromptToPixels.Domain.Tests.Jobs`. `Requests/` here tests `Requests/`, in the namespace
-  `PromptToPixels.Domain.Tests.Requests`. The request tests declare their own ordinary request
-  and do not use the `Jobs/` helpers.
+  `PromptToPixels.Domain.Tests.Requests`. The job helpers `JobTestData`, `JobScenario`, and
+  `JobCapture` live in [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md), in
+  the namespace `PromptToPixels.TestSupport.Jobs`. The request tests declare their own ordinary
+  request and do not use them.
 - **Comments**: every test class has a summary and an "Interview angle" remark. Every test has a
   comment that starts with "Proves". See rule 4 in [CLAUDE.md](../../CLAUDE.md).
-- **Fixed times**: [JobTestData](Jobs/JobTestData.cs) creates every job at 2026-11-26T12:00:00Z,
+- **Fixed times**: [JobTestData](../PromptToPixels.TestSupport/Jobs/JobTestData.cs) creates every job at 2026-11-26T12:00:00Z,
   and `At(n)` is n seconds later. Outside the whole runs, arrangements use `At(1)` to `At(7)` and
   the call under test uses `At(10)` or later, so a time taken from the wrong call fails. The whole
   runs write their own clock times. No test reads a clock.
-- **Named states**: [JobScenario](Jobs/JobScenario.cs) names a starting state, and
+- **Named states**: [JobScenario](../PromptToPixels.TestSupport/Jobs/JobScenario.cs) names a starting state, and
   `JobTestData.Arrange` builds it through the job's own methods. A rebuilt job (`StoredJob` and
   `StoredStage`) is used only where the methods cannot reach the state, such as a terminal job
   with a running stage, or where `Restore` itself is tested.
-- **"Changes nothing"**: [JobCapture](Jobs/JobCapture.cs) captures every public value of a job (its
+- **"Changes nothing"**: [JobCapture](../PromptToPixels.TestSupport/Jobs/JobCapture.cs) captures every public value of a job (its
   own values, the eight values of each stage, the token, and each entry) as one record. Times are
   kept as round-trip text, and the two lists compare item by item. Every refused call is checked
   with one `Assert.Equal` between a capture before and a capture after.
@@ -103,7 +105,8 @@ Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
 
 ## Fixtures
 
-None. Every value is written in the tests or in [JobTestData](Jobs/JobTestData.cs). The test data
+None. Every value is written in the tests or in
+[JobTestData](../PromptToPixels.TestSupport/Jobs/JobTestData.cs). The test data
 is an ordinary prompt, the workflow name `text-to-image`, and error texts such as
 `simulated failure`. The request tests add ordinary words such as portrait, violinist, and
 lighthouse, and the rating tag names `sensitive`, `nsfw`, and `explicit`, which the check must
@@ -118,8 +121,9 @@ refuse, and `safe`, which it must allow.
 - [global.json](../../global.json) sets `"test": { "runner": "Microsoft.Testing.Platform" }`.
 - No VSTest packages (`Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio`).
   [CLAUDE.md](../../CLAUDE.md) explains why.
-- One project reference, to `PromptToPixels.Domain`. There is no `InternalsVisibleTo`, so the tests
-  see only the public surface.
+- Two project references: `PromptToPixels.Domain`, and
+  [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md) for the job helpers. There
+  is no `InternalsVisibleTo`, so the tests see only the public surface of the Domain project.
 - Targets `net10.0` with nullable reference types and implicit usings on.
 
 ## Not covered yet

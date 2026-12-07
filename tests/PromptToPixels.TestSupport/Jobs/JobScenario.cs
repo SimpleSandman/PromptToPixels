@@ -1,4 +1,4 @@
-namespace PromptToPixels.Domain.Tests.Jobs;
+namespace PromptToPixels.TestSupport.Jobs;
 
 /// <summary>
 /// A named starting state that <see cref="JobTestData.Arrange(JobScenario)"/> builds through the job's own methods, so
