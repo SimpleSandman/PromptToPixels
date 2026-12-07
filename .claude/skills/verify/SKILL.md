@@ -9,7 +9,7 @@ Run these from the repository root, in order, each command by itself, and stop a
 
 1. `dotnet build --nologo --no-incremental` (a full rebuild, so that the warning count comes from a compile made in this run)
 2. `dotnet test --filter-not-trait "Category=Benchmark"`
-3. One command for each test project under `tests/`: `dotnet test --project <path to the .csproj> --filter-not-trait "Category=Benchmark"`. Find the .csproj files with your file search tool, not a shell loop.
+3. One command for each test project under `tests/`: `dotnet test --project <path to the .csproj> --filter-not-trait "Category=Benchmark"`. A test project is a project file whose name ends in `.Tests.csproj`. A project under `tests/` with any other name is a helper library with no tests of its own, so it gets no command. Find the .csproj files with your file search tool, not a shell loop.
 4. `powershell -NoProfile -File scripts/check-readmes.ps1` (fails if any project folder, meaning any folder with a .csproj, has no README.md; exit code 1 lists those folders, and exit code 2 means the check could not run)
 5. `git diff --check` (lists trailing whitespace and similar errors in changed files that git already tracks, and prints nothing when there are none. It does not look at new files that git does not track yet)
 
