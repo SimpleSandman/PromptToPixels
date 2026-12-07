@@ -3,9 +3,11 @@
 The domain model of a generation job: one `Job` with three stages (Refine, Generate, Caption), the
 rules that move it from Queued to a final status, the status changes it records, and the way a
 stored job becomes an object again. It also holds the rules that say whether a request for a job
-is acceptable. It is plain C# with no project reference and no package. Nothing calls it yet
-except its tests in
-[PromptToPixels.Domain.Tests](../../tests/PromptToPixels.Domain.Tests/README.md).
+is acceptable, and the port through which a job is stored. It is plain C# with no project
+reference and no package. Its callers are its tests in
+[PromptToPixels.Domain.Tests](../../tests/PromptToPixels.Domain.Tests/README.md) and
+[PromptToPixels.Data](../PromptToPixels.Data/README.md), whose job repository implements the port.
+Nothing calls that repository yet except its tests.
 
 ## Status
 
@@ -20,6 +22,10 @@ except its tests in
 - Every status change of the job or of a stage adds one entry to `PendingEvents`. `MarkSaved`
   stores a new `ConcurrencyToken` and empties that list.
 - `Job.Restore` rebuilds a job from a `JobSnapshot` and checks shape only.
+- Every time a job takes is kept at offset zero and in whole microseconds. The digits below a
+  microsecond are cut, never rounded.
+- `IJobRepository` is the port that adds, loads, and saves a job, and `JobConcurrencyException`
+  reports a save that lost a race. The implementation lives in PromptToPixels.Data.
 - `Cancelled` exists as a status value only. No method sets it.
 - `JobRequestValidator.Validate` checks the prompt, the seed, and the workflow name of a request
   and returns every failure at once, each a field and a rule. It never throws for those three
@@ -31,7 +37,7 @@ except its tests in
 
 | Folder | Responsibility | Key types |
 |---|---|---|
-| `Jobs/` | The job aggregate, its stages, its statuses, the changes it records, and the snapshots it is rebuilt from | [Job](Jobs/Job.cs), [JobStage](Jobs/JobStage.cs), [StageAttemptLimits](Jobs/StageAttemptLimits.cs), [JobEvent](Jobs/JobEvent.cs), [JobStatusChanged](Jobs/JobStatusChanged.cs), [StageStatusChanged](Jobs/StageStatusChanged.cs), [JobSnapshot](Jobs/JobSnapshot.cs), [StageSnapshot](Jobs/StageSnapshot.cs), [ConcurrencyToken](Jobs/ConcurrencyToken.cs), and the enums [JobStatus](Jobs/JobStatus.cs), [StageStatus](Jobs/StageStatus.cs), [StageType](Jobs/StageType.cs), [OutOfScopeReason](Jobs/OutOfScopeReason.cs) |
+| `Jobs/` | The job aggregate, its stages, its statuses, the changes it records, the snapshots it is rebuilt from, and the port that stores it | [Job](Jobs/Job.cs), [JobStage](Jobs/JobStage.cs), [StageAttemptLimits](Jobs/StageAttemptLimits.cs), [JobEvent](Jobs/JobEvent.cs), [JobStatusChanged](Jobs/JobStatusChanged.cs), [StageStatusChanged](Jobs/StageStatusChanged.cs), [JobSnapshot](Jobs/JobSnapshot.cs), [StageSnapshot](Jobs/StageSnapshot.cs), [ConcurrencyToken](Jobs/ConcurrencyToken.cs), [IJobRepository](Jobs/IJobRepository.cs), [JobConcurrencyException](Jobs/JobConcurrencyException.cs), and the enums [JobStatus](Jobs/JobStatus.cs), [StageStatus](Jobs/StageStatus.cs), [StageType](Jobs/StageType.cs), [OutOfScopeReason](Jobs/OutOfScopeReason.cs) |
 | `Requests/` | The rules that say whether a request for a job is acceptable, and the rating tag scan they use | [JobRequestValidator](Requests/JobRequestValidator.cs), [RatingTagScanner](Requests/RatingTagScanner.cs), [RatingTags](Requests/RatingTags.cs), [WorkflowNames](Requests/WorkflowNames.cs), [JobRequestLimits](Requests/JobRequestLimits.cs), [RequestValidationFailure](Requests/RequestValidationFailure.cs), and the enums [RequestField](Requests/RequestField.cs), [RequestRule](Requests/RequestRule.cs) |
 
 ## How it works
@@ -65,9 +71,19 @@ The error text passed to `FailStage` never appears in a message. `PendingEvents`
 view of the job's own list, and `MarkSaved` empties it in place, so a caller reads the entries it
 needs first.
 
-**Times.** Every time is passed in, and every stored time is at offset zero with the same instant.
-The job never reads a clock, creates no random value of its own, and never compares two times. The
-random part of the id comes from `Guid.CreateVersion7`, which fills it with random data.
+**Times.** Every time is passed in. The job brings each one to offset zero and to whole
+microseconds as it comes in: the digits below a microsecond are cut, never rounded, so a time
+never moves forward. A stored job keeps its times in whole microseconds, so a job that kept a
+finer time would not equal its own stored form. The id is made from the creation time after the
+cut. The job never reads a clock, creates no random value of its own, and never compares two
+times. The random part of the id comes from `Guid.CreateVersion7`, which fills it with random data.
+
+**Storage.** `IJobRepository` declares three calls. `AddAsync` stores a job that was never stored,
+with its stages and its pending entries. `GetAsync` loads a job by id, with no pending entries, or
+returns null. `SaveAsync` stores the changes and the new entries of a job that was stored before.
+A call that succeeds gives the job the token of its save through `MarkSaved`. A save whose stored
+job was changed or removed after the job was loaded throws `JobConcurrencyException`, which
+carries the job's id and a fixed message. A call that throws leaves the job unchanged.
 
 **Rebuilding.** `Restore` checks shape only. It refuses a null text, token, list, or entry, a
 negative seed or attempt count, a stage list without exactly one stage of each type, and an
@@ -101,7 +117,9 @@ validator scans only a prompt within the limit.
 
 | Decision | Reason | Tradeoff |
 |---|---|---|
-| No project reference and no package | The rules are tested without a database or any other system. | Later code that stores or runs jobs will have to map to and from these types. |
+| No project reference and no package | The rules are tested without a database or any other system. | Code that stores or runs jobs maps to and from these types, as the mapping in PromptToPixels.Data does. |
+| The repository port is declared here and implemented in PromptToPixels.Data | Microsoft's page [Design the infrastructure persistence layer](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/infrastructure-persistence-layer-design) describes this layering: repository interfaces are defined in the domain model, and their implementations are persistence-specific adapters defined elsewhere. The job and its rules then know nothing about storage. | The port's contract, such as which exception means a lost race, is written here, but only the implementation and its tests show that it holds. |
+| Every time is cut to whole microseconds as it enters the job | A stored job keeps whole microseconds, so the cut makes a job equal its stored form, and a reloaded job compares exactly with the one that was saved. | The domain holds a precision whose reason is the store, and a part of a time finer than a microsecond is lost when the job takes it. |
 | Every time is passed in | Tests give fixed times, so every expected value is exact. | Each caller has to supply the time. |
 | The domain makes the id from the creation time | A job has its id before it is stored. | `Create` refuses a creation time before 1970-01-01 UTC, because `Guid.CreateVersion7` throws for one. |
 | At most 2 attempts per stage | One more try absorbs a one-off failure, and the worst case stays short on one shared GPU. | The number is a first choice, not a measured one. |
@@ -112,13 +130,13 @@ validator scans only a prompt within the limit.
 | `Stages` and `PendingEvents` are live read-only views | A caller can read the lists but cannot change them, and no copy is made on each read. | A view held across a later call shows that call's entries, and `MarkSaved` empties it. |
 | `Restore` checks shape only | Request limits such as a maximum prompt length belong to request validation, and a stored record that is odd but well formed still loads. | A snapshot can hold a combination the methods never produce, such as a succeeded job with a pending stage. |
 | Snapshots use required members set by name | A snapshot is always written with named values, so two values of the same type cannot be swapped by position. | Writing a snapshot by hand takes more lines. |
-| The token is carried, never interpreted | It exists for a storage layer that is not built yet. | Nothing in this project checks it. |
+| The token is carried, never interpreted | It exists for the storage behind `IJobRepository`, which gives the job the token of each save and refuses a save whose token is out of date. | Nothing in this project checks it. |
 | `Cancelled` is a status value only | A rebuilt job can hold it, and it counts as terminal. | No method sets it yet. |
 | Validation returns a list of failures and does not throw | A caller can report every problem of a request at once. | Nothing makes a caller look at the list. |
 | A failure is a field and a rule, with no sentence and none of the client's text | The wording shown to a client belongs to the code that presents the failure, which is not built yet. | Each failure needs its sentence written there before a client sees it. |
 | The validator is separate from `Job.Create` | A limit can change later, and a job stored before the change must still load. | Nothing stops a caller from creating a job without validating the request. |
 | The prompt limit is 2,000, counted as `String.Length` counts | It is a first choice, not a measured one. | `String.Length` counts `Char` values, and one Unicode character can take more than one, so such a character uses more of the limit. |
-| A prompt with the character with code zero is refused | PostgreSQL's character types cannot store that character, and storing jobs in PostgreSQL is planned. | The storage is not built yet, so the rule comes before the need. |
+| A prompt with the character with code zero is refused | PostgreSQL's character types cannot store that character, and the job repository stores jobs in PostgreSQL. | Nothing calls the validator yet, so a job made without it could still hold the character, and storing that job would fail. |
 | A rating tag is matched as a whole tag | Three of the four tag names are ordinary English words, so matching words would refuse a prompt such as `a sensitive portrait of a violinist`. | Only literal tags are found. A rating described in ordinary words passes. |
 | `nsfw` is also refused as a word anywhere | It has no ordinary meaning, so refusing it as a word refuses no ordinary sentence. | A run with a letter or digit directly beside it passes. |
 | `safe` is in neither list the validator passes | It is the one rating in scope, so a client may send it. | A check that needs every tag has to pass `RatingTags.All` instead. |
@@ -162,6 +180,5 @@ Nothing in this list exists today.
 - Anything that ties `WorkflowNames.TextToImage` to a workflow file.
 - The check of generated text with all four tags (`RatingTags.All`).
 - A way to cancel a job. `Cancelled` is a status value only.
-- The storage layer and its repository. `JobSnapshot`, `ConcurrencyToken`, and `MarkSaved` are
-  shaped for it, but nothing stores a job.
-- The code that runs the stages. Nothing calls the domain model yet except its tests.
+- The code that runs the stages. Only the tests and the job repository in PromptToPixels.Data call
+  the domain model, and only tests call that repository.

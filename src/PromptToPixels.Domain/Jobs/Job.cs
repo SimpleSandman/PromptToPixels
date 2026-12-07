@@ -13,9 +13,14 @@ namespace PromptToPixels.Domain.Jobs;
 /// <see cref="PendingEvents"/>.
 /// </para>
 /// <para>
-/// The job never reads a clock and never creates a random value of its own. Every time comes in as an argument, is stored
-/// at offset zero with the same instant, and is never compared with another time. The only random data is what
-/// <see cref="Guid.CreateVersion7(DateTimeOffset)"/> puts in the id.
+/// The job never reads a clock and never creates a random value of its own. Every time comes in as an argument, is kept
+/// at offset zero and in whole microseconds, its digits below a microsecond cut and never rounded, and is never compared
+/// with another time. The only random data is what <see cref="Guid.CreateVersion7(DateTimeOffset)"/> puts in the id.
+/// </para>
+/// <para>
+/// A stored job keeps its times in whole microseconds, so a job that kept a finer time would not equal its own stored
+/// form. A time named in a member's comment, such as the time a stage ends at, means that time in the form the job
+/// keeps.
 /// </para>
 /// </remarks>
 public sealed class Job
@@ -30,8 +35,8 @@ public sealed class Job
     // The status changes recorded since the job was created, rebuilt, or last saved, oldest first.
     private readonly List<JobEvent> _pendingEvents = [];
 
-    // Create and Restore are the only callers. Every value arrives already checked, every time already at offset zero,
-    // and the stages already in sequence order.
+    // Create and Restore are the only callers. Every value arrives already checked, every time already at offset zero
+    // and in whole microseconds, and the stages already in sequence order.
     private Job(
         Guid id,
         JobStatus status,
@@ -133,7 +138,8 @@ public sealed class Job
     /// <param name="seed">The seed for image generation. Must not be negative.</param>
     /// <param name="workflowName">The name of the workflow to run. Must not be null. Whether it names a workflow is not checked.</param>
     /// <param name="createdAt">
-    /// When the job was created. Must not be before <see cref="DateTimeOffset.UnixEpoch"/>. Stored at offset zero.
+    /// When the job was created. Must not be before <see cref="DateTimeOffset.UnixEpoch"/>. Kept at offset zero and in
+    /// whole microseconds.
     /// </param>
     /// <returns>A job with status <see cref="JobStatus.Queued"/>, no token, and no pending events.</returns>
     /// <exception cref="ArgumentNullException">
@@ -154,7 +160,7 @@ public sealed class Job
         // makes the exception name this method's parameter instead of one the caller never sees.
         ArgumentOutOfRangeException.ThrowIfLessThan(createdAt, DateTimeOffset.UnixEpoch);
 
-        DateTimeOffset created = createdAt.ToUniversalTime();
+        DateTimeOffset created = Normalize(createdAt);
         List<JobStage> stages =
         [
             .. StageOrder.Select(static (type, index) => new JobStage(
@@ -185,8 +191,8 @@ public sealed class Job
     /// <summary>Rebuilds a stored job from its snapshot.</summary>
     /// <param name="snapshot">The stored values. Its stages may be listed in any order.</param>
     /// <returns>
-    /// A job with every value of the snapshot, its times at offset zero, its stages in sequence order, and no pending
-    /// events.
+    /// A job with every value of the snapshot, its times at offset zero and in whole microseconds, its stages in sequence
+    /// order, and no pending events.
     /// </returns>
     /// <remarks>
     /// Only the shape is checked. The job status is not compared with the stage statuses, so a snapshot may hold a
@@ -272,8 +278,8 @@ public sealed class Job
             snapshot.Seed,
             snapshot.WorkflowName,
             snapshot.RequestedBy,
-            snapshot.CreatedAt.ToUniversalTime(),
-            snapshot.CompletedAt?.ToUniversalTime(),
+            Normalize(snapshot.CreatedAt),
+            snapshot.CompletedAt is { } completedAt ? Normalize(completedAt) : null,
             snapshot.ConcurrencyToken,
             stages);
     }
@@ -297,7 +303,7 @@ public sealed class Job
             throw new InvalidOperationException($"The {stage} stage cannot start now, because it is not the next stage.");
         }
 
-        DateTimeOffset time = at.ToUniversalTime();
+        DateTimeOffset time = Normalize(at);
         JobStage target = StageOf(stage);
         int limit = StageAttemptLimits.For(stage);
 
@@ -325,7 +331,7 @@ public sealed class Job
     public void SucceedStage(StageType stage, DateTimeOffset at)
     {
         JobStage target = RunningStage(stage);
-        DateTimeOffset time = at.ToUniversalTime();
+        DateTimeOffset time = Normalize(at);
 
         target.Complete(time);
         MoveStage(target, StageStatus.Succeeded, time, "The stage succeeded.");
@@ -349,7 +355,7 @@ public sealed class Job
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(error);
         JobStage target = RunningStage(stage);
-        DateTimeOffset time = at.ToUniversalTime();
+        DateTimeOffset time = Normalize(at);
         int count = target.AttemptCount;
         int limit = StageAttemptLimits.For(stage);
 
@@ -413,7 +419,7 @@ public sealed class Job
         }
 
         JobStage target = RunningStage(stage);
-        DateTimeOffset time = at.ToUniversalTime();
+        DateTimeOffset time = Normalize(at);
 
         // Both entries carry only the name of the reason.
         string message = reason.ToString();
@@ -449,7 +455,7 @@ public sealed class Job
             throw new InvalidOperationException($"The {stage} stage cannot be skipped now, because it is not the next stage.");
         }
 
-        DateTimeOffset time = at.ToUniversalTime();
+        DateTimeOffset time = Normalize(at);
         JobStage target = StageOf(stage);
 
         target.Complete(time);
@@ -479,7 +485,8 @@ public sealed class Job
         _pendingEvents.Clear();
     }
 
-    // Rebuilds one stage from its stored values. The sequence comes from the stage type, and the times go to offset zero.
+    // Rebuilds one stage from its stored values. The sequence comes from the stage type, and the times go to offset zero
+    // and whole microseconds.
     private static JobStage RestoreStage(StageSnapshot stage, int sequence)
     {
         return new JobStage(
@@ -489,8 +496,17 @@ public sealed class Job
             stage.AttemptCount,
             stage.LastError,
             stage.OutOfScopeReason,
-            stage.StartedAt?.ToUniversalTime(),
-            stage.CompletedAt?.ToUniversalTime());
+            stage.StartedAt is { } startedAt ? Normalize(startedAt) : null,
+            stage.CompletedAt is { } completedAt ? Normalize(completedAt) : null);
+    }
+
+    // Brings a time to the form the job keeps: offset zero, in whole microseconds. A stored job keeps its times in whole
+    // microseconds, so a job that kept a finer time would not equal its own stored form. The digits below a microsecond
+    // are cut, never rounded, so a time is never moved forward.
+    private static DateTimeOffset Normalize(DateTimeOffset time)
+    {
+        long ticks = time.UtcTicks;
+        return new DateTimeOffset(ticks - (ticks % TimeSpan.TicksPerMicrosecond), TimeSpan.Zero);
     }
 
     // The stage of a type. Called after the NextStage check, so the type is one of the three and the stage exists.

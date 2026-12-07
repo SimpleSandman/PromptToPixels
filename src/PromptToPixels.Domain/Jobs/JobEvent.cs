@@ -8,6 +8,8 @@ namespace PromptToPixels.Domain.Jobs;
 /// chosen by the kind of change. It never holds the error text that a caller passed to
 /// <see cref="Job.FailStage(StageType, string, DateTimeOffset)"/>, which goes to <see cref="JobStage.LastError"/> only.
 /// </remarks>
-/// <param name="OccurredAt">When the change happened: the time passed to the call that made it, at offset zero.</param>
+/// <param name="OccurredAt">
+/// When the change happened: the time passed to the call that made it, kept at offset zero and in whole microseconds.
+/// </param>
 /// <param name="Message">A fixed text that says what happened.</param>
 public abstract record JobEvent(DateTimeOffset OccurredAt, string Message);

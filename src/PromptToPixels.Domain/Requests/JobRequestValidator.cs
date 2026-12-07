@@ -70,7 +70,7 @@ public static class JobRequestValidator
             }
 
             // PostgreSQL's character types cannot store the character with code zero, whatever the database character
-            // set. Storing jobs in PostgreSQL is planned and not built, so the character is refused here first.
+            // set. The job repository stores jobs in PostgreSQL, so the character is refused here.
             if (prompt.Contains(NullCharacter, StringComparison.Ordinal))
             {
                 failures.Add(new RequestValidationFailure(RequestField.Prompt, RequestRule.PromptHasNullCharacter));

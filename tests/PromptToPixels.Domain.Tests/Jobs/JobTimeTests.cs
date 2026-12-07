@@ -9,7 +9,8 @@ namespace PromptToPixels.Domain.Tests.Jobs;
 
 /// <summary>
 /// Tests that every stage method stores the time it is given at offset zero with the same instant: on the stage, on
-/// the job, and on each entry it records.
+/// the job, and on each entry it records. The times here are in whole seconds. JobTimePrecisionTests covers times finer
+/// than a microsecond, which the job cuts.
 /// </summary>
 /// <remarks>
 /// Interview angle: one time convention at the edge. Callers may pass any offset, and the job converts every time as

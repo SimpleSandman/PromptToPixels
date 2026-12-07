@@ -24,7 +24,7 @@ has none, so the filter leaves its count unchanged, and the command stays the sa
 projects. The filter syntax and the Benchmark guard are described in the
 [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
+Observed on 2026-12-07 on Windows: 312 tests, all passed, none skipped.
 
 ## What is covered
 
@@ -40,9 +40,11 @@ Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
 | [JobSkipStageTests](Jobs/JobSkipStageTests.cs) | `Job.SkipStage` | Refine skipped on a new job has no start time and gives two entries. Caption skipped last ends the job as Succeeded. Refine skipped after one failure keeps that attempt's count, error, and start time. Generate as the next stage, and four stages that are not next, are refused. |
 | [JobTerminalTests](Jobs/JobTerminalTests.cs) | Terminal jobs | Each of the five methods on each of Succeeded, Failed, and Cancelled throws and changes nothing. The jobs are rebuilt so that only the status can refuse the call. |
 | [JobTimeTests](Jobs/JobTimeTests.cs) | Stored offsets | Each method called with a time at +02:00 stores that instant at offset zero on the stage, the job, and the entries, and the count of such times (3 or 4) is exact. |
+| [JobTimePrecisionTests](Jobs/JobTimePrecisionTests.cs) | Times in whole microseconds | `Create` with ticks that end in 1, 5, or 9 cuts the digit and never rounds up. A time in whole microseconds is kept. A time at +02:00 with a seventh digit is stored at offset zero, cut. Each of the five stage methods cuts every time it stores, on the stage, on the job, and on its entries, and the count of those times (3 or 4) is exact. `Restore` cuts all four times of a snapshot. |
 | [JobRestoreTests](Jobs/JobRestoreTests.cs) | `Job.Restore` | A null snapshot. Every job value and every stage value comes back. Stages listed out of order come back in order with their own values. Times at +02:00 come back at offset zero. No entries. Clearing the passed list changes nothing. A succeeded job with a pending stage loads. Fourteen shape violations each throw exactly `ArgumentException` naming `snapshot`. A reason on a failed stage loads. A rebuilt job starts Generate, and fails on its last attempt. |
 | [JobMarkSavedTests](Jobs/JobMarkSavedTests.cs) | `Job.MarkSaved` | It sets the token and empties the list and changes nothing else. It replaces a rebuilt job's token. Later entries are kept in order. No other method changes the token. |
 | [ConcurrencyTokenTests](Jobs/ConcurrencyTokenTests.cs) | `ConcurrencyToken` | Equal values are equal by `Equals` and `==` and hash alike. Different values are not equal. |
+| [JobConcurrencyExceptionTests](Jobs/JobConcurrencyExceptionTests.cs) | `JobConcurrencyException` | The job id and the inner exception it was built with come back. The type is sealed and derives directly from `Exception`. |
 | [JobSurfaceTests](Jobs/JobSurfaceTests.cs) | The public surface of `Job` and `JobStage` | No public setter, no public constructor, no public `JobStage` method besides its getters, both lists are `ReadOnlyCollection<T>`, and the declared public members match a list written out by hand. |
 | [JobWholeRunTests](Jobs/JobWholeRunTests.cs) | Whole runs | Every stage succeeds: eight entries. Retries and skips: 11 entries and attempt counts 2, 2, and 0. Generate fails twice: eight entries, Caption never started, and nothing next. |
 | [JobCaptureTests](Jobs/JobCaptureTests.cs) | `JobCapture`, the test helper in PromptToPixels.TestSupport | Two captures of one job are equal and hash alike. Two jobs that differ only in the Caption stage's last error are not equal. A copy whose creation time shows the same instant at +02:00 is not equal. |
@@ -69,7 +71,8 @@ Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
 - **Fixed times**: [JobTestData](../PromptToPixels.TestSupport/Jobs/JobTestData.cs) creates every job at 2026-11-26T12:00:00Z,
   and `At(n)` is n seconds later. Outside the whole runs, arrangements use `At(1)` to `At(7)` and
   the call under test uses `At(10)` or later, so a time taken from the wrong call fails. The whole
-  runs write their own clock times. No test reads a clock.
+  runs write their own clock times. `JobTimePrecisionTests` adds tick counts, written as literals,
+  to these times. No test reads a clock.
 - **Named states**: [JobScenario](../PromptToPixels.TestSupport/Jobs/JobScenario.cs) names a starting state, and
   `JobTestData.Arrange` builds it through the job's own methods. A rebuilt job (`StoredJob` and
   `StoredStage`) is used only where the methods cannot reach the state, such as a terminal job
@@ -83,7 +86,7 @@ Observed on 2026-11-27 on Windows: 298 tests, all passed, none skipped.
 - **Exact entries**: every test of a call that succeeds compares the entries that call added
   (`JobTestData.Added`) with a list of expected records, so the type, stage, from, to, time, and
   message are all checked. Offsets are checked separately, in `JobTimeTests` and with round-trip
-  text.
+  text, and the cut below a microsecond in `JobTimePrecisionTests`.
 - **Case selection by name**: a theory that needs different code per row picks it with a switch on
   a name, and an unknown name throws, so a typo in a row can't pass without testing anything.
 - **Special characters**: a row whose text holds a control character, a character outside ASCII,
@@ -133,6 +136,11 @@ These gaps exist today. Nothing in this list is tested.
 - That the job reads no clock, creates no random value of its own, and compares no two times is
   checked by reading the code.
 - That `ConcurrencyToken` declares no operator of its own is checked by reading the code.
+- That the id is made from the creation time after the cut. The id holds the creation time in
+  Unix milliseconds, which a cut below a microsecond never changes, so no test can tell the two
+  apart.
+- The message of `JobConcurrencyException`. Its tests pin the job id, the inner exception, and the
+  type only.
 - A stage type or reason outside its enum passed to a `Job` method. The code refuses an undefined
   stage type with `InvalidOperationException` and does not check the reason.
 - Which check wins when several inputs are bad at once.
