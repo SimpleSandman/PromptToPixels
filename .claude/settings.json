@@ -11,6 +11,7 @@
       "Bash(git diff*)",
       "Bash(git log*)",
       "Bash(git switch -c*)",
+      "Bash(powershell -NoProfile -File scripts/check-readmes.ps1)",
       "PowerShell(dotnet build*)",
       "PowerShell(dotnet test*)",
       "PowerShell(dotnet restore*)",
@@ -113,7 +114,8 @@
       "Read(!**/.env.example)",
       "Read(**/bin/**)",
       "Read(**/obj/**)",
-      "Edit(./.claude/settings.json)"
+      "Edit(./.claude/settings.json)",
+      "Edit(./scripts/check-readmes.ps1)"
     ]
   }
 }
