@@ -4,6 +4,12 @@
        Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
 
   <ItemGroup>
+    <!-- The Domain job, its enums, and the repository port IJobRepository, which the code in Jobs/ maps to and from
+         the stored rows and implements. -->
+    <ProjectReference Include="..\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The EF Core provider for PostgreSQL. The generated EF Core model in Persistence/Generated and the code in
          Scaffolding/ use EF Core through it. It brings in the Npgsql package (10.0.4 is resolved), whose types the
          schema runner, the scratch database code, and the console command's logic use. -->

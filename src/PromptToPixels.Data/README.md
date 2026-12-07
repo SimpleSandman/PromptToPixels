@@ -2,11 +2,12 @@
 
 The data project. It holds the numbered schema scripts that create the database's tables, the
 runner that applies them and records each one in a journal, the EF Core model generated from those
-tables and the code that generates it, the logic of the console tool's two commands, and the code
-that creates and drops scratch databases on a PostgreSQL server. Its callers are
-[PromptToPixels.SchemaTool](../PromptToPixels.SchemaTool/README.md) and
-[PromptToPixels.Data.Tests](../../tests/PromptToPixels.Data.Tests/README.md). No repository exists
-yet.
+tables and the code that generates it, the logic of the console tool's two commands, the code
+that creates and drops scratch databases on a PostgreSQL server, and the job repository that
+stores and loads a [Domain](../PromptToPixels.Domain/README.md) job through that model. Its callers
+are [PromptToPixels.SchemaTool](../PromptToPixels.SchemaTool/README.md) and
+[PromptToPixels.Data.Tests](../../tests/PromptToPixels.Data.Tests/README.md). Nothing calls the
+repository yet except its tests.
 
 ## Status
 
@@ -27,6 +28,11 @@ yet.
 - `ModelScaffolder` asks EF Core's scaffolding service for the model of the three job tables, in
   memory, from a scratch database. `GeneratedModelWriter` writes the files, and
   `RepositoryLocator` finds the repository root.
+- `JobRepository`, in `Jobs/`, implements the Domain port `IJobRepository` on the generated model:
+  it adds, loads, and saves a job with its three stage rows and its entries, with the job row's
+  `xmin` as the token, and each writing call in one transaction.
+- `JobMapping`, four text classes, and `StoredTime` map between the Domain job, its enums, and
+  its times and the stored rows. The project references PromptToPixels.Domain for them.
 
 ## What is in here
 
@@ -38,6 +44,7 @@ yet.
 | `Scaffolding/` | Generating the EF Core model from a scratch database, writing its files, and finding the repository root | [ModelScaffolder](Scaffolding/ModelScaffolder.cs), [GeneratedFile](Scaffolding/GeneratedFile.cs), [GeneratedModelWriter](Scaffolding/GeneratedModelWriter.cs), [GeneratedModelWriteResult](Scaffolding/GeneratedModelWriteResult.cs), [RepositoryLocator](Scaffolding/RepositoryLocator.cs) |
 | `Persistence/` | The hand-written halves of the generated context and of `Job`: the concurrency token of the job row | [PromptToPixelsDbContext](Persistence/PromptToPixelsDbContext.cs), [Job](Persistence/Job.cs) |
 | `Persistence/Generated/` | The generated EF Core model. Generated files only, written by the `scaffold` command | [PromptToPixelsDbContext](Persistence/Generated/PromptToPixelsDbContext.cs), [Job](Persistence/Generated/Job.cs), [JobStage](Persistence/Generated/JobStage.cs), [JobEvent](Persistence/Generated/JobEvent.cs) |
+| `Jobs/` | The job repository, and the mapping between the Domain job, through the project reference to PromptToPixels.Domain, and the stored rows | [JobRepository](Jobs/JobRepository.cs), [JobMapping](Jobs/JobMapping.cs), [StoredTime](Jobs/StoredTime.cs), [StoredJobException](Jobs/StoredJobException.cs), and the text classes [JobStatusText](Jobs/JobStatusText.cs), [StageStatusText](Jobs/StageStatusText.cs), [StageTypeText](Jobs/StageTypeText.cs), [OutOfScopeReasonText](Jobs/OutOfScopeReasonText.cs) |
 
 ## How it works
 
@@ -201,6 +208,63 @@ attaches without loading takes its token from the property's value at the attach
 test replaced the token's original value on a loaded entity, the update compared the row with
 the replaced value.
 
+### Storing and loading a job
+
+`JobRepository` implements `IJobRepository` from PromptToPixels.Domain. It takes an
+`IDbContextFactory<PromptToPixelsDbContext>` and a `TimeProvider`. Each call asks the factory for
+one context of its own and disposes it before it returns, so no context, entity, or transaction
+lives from one call to the next. The Domain types and the generated entities share the names
+`Job`, `JobStage`, and `JobEvent`, so the files in `Jobs/` name the entities through the aliases
+`StoredJob`, `StoredJobStage`, and `StoredJobEvent`.
+
+**AddAsync.** A null job, and a job that already has a token, are refused before a context is
+asked for. The clock is read once for the update time. The job row with its three stage rows and
+one entry row for each pending entry are built, and one transaction begins. The first save stores
+the job row and the stage rows. Then each entry row is added and saved on its own, in the order
+the job recorded the entries, so their ids rise in that order. After the commit, the job gets the
+row's `xmin`, read after the first save, as its token through `MarkSaved`, which empties its
+pending entries.
+
+**GetAsync.** One no-tracking query, with no transaction, loads the job row and its stage rows.
+An id that no job has gives null. The rows become a `JobSnapshot` with the token made from `Xmin`,
+and `Job.Restore` rebuilds the job. Event rows are not loaded, so the job has no pending entries.
+
+**SaveAsync.** A null job, and a job with no token, are refused before a context is asked for. One
+tracking query loads the job row and its stage rows. `JobMapping.Apply` copies the values that can
+change: the job's status, end time, and update time, and each stage's status, attempt count, last
+error, reason, and start and end times. The original value of `Xmin` is set to the job's token,
+and `UpdatedAt` is marked as modified. Inside one transaction, the first save sends the update of
+the job row, which matches only while the row still has the job's token, with the changed stage
+rows. The new entries follow, one save each, as in an add. After the commit the job gets the new
+`xmin` as its token.
+
+**How the token travels.** It comes from the job row's `xmin` after an insert, a load, or an
+update. It rides on the job between calls. On the next save it goes back as the original value of
+`Xmin`, so the update compares the stored row with the token of that job, not with the value the
+save just loaded.
+
+**What each exception means.**
+
+- `JobConcurrencyException`, a Domain type: the stored job was changed or removed after the job
+  was loaded or last saved. When the first save of `SaveAsync` matched no row, the
+  `DbUpdateConcurrencyException` is inside. When the job row was already gone at the load, there
+  is no inner exception.
+- `StoredJobException`: the stored rows cannot be read as a job, because of a text or a time the
+  mapping does not know, or stage rows that are not one of each stage. The cause is inside.
+- `ArgumentNullException` and `InvalidOperationException`: the argument checks above.
+- Every other exception passes through unchanged: a `DbUpdateException` for a refused statement, a
+  failed connection, or a cancellation.
+
+A writing call that throws stores nothing: its transaction is disposed without a commit. The job
+keeps its old token and its pending entries, because `MarkSaved` runs only after the commit.
+
+**The mappings.** Each Domain enum has a text class with an explicit switch in both directions.
+A text it does not know, compared as a whole and case included, is refused with
+`InvalidOperationException`, and so is an enum value with no member. `StoredTime` turns a time into
+a `DateTime` of kind Utc with the digits below a microsecond cut, and a stored time back to offset
+zero. It refuses a stored time of another kind. No mapping assigns the six payload columns of a
+stage row.
+
 ## Design decisions
 
 | Decision | Reason | Tradeoff |
@@ -214,7 +278,7 @@ the replaced value.
 | Every check runs before the first script | A failed check changes nothing. | The whole list is read and hashed before anything runs. |
 | One transaction per script, and the run stops at the first failure | A script and its journal row land together or not at all. | Scripts applied before a failure stay applied. |
 | The time comes from the caller once per run and is stored in UTC | The runner reads no clock, so a test can pin the time. | The journal holds the start of the run, not the moment of each script. |
-| A value list is `text` with a CHECK, stored in lower case | A list changes with one new script, while a value cannot be removed from an enum type without dropping and re-creating it. Lower case keeps a renamed C# member from changing what is stored. | The mapping to the Domain enums is planned and not built. |
+| A value list is `text` with a CHECK, stored in lower case | A list changes with one new script, while a value cannot be removed from an enum type without dropping and re-creating it. Lower case keeps a renamed C# member from changing what is stored. | Each value needs its text written in both directions in a mapping class in `Jobs/`. |
 | The database checks shape only | Business limits change without a schema script. | A row the application would refuse can still be inserted by hand. |
 | No foreign key names a delete action | With none named, a delete of a row that others point to ends in an error, so nothing is removed silently. | Rows are removed in the order entries, stages, job. |
 | Every constraint has its own name | A test, and a person reading an error, can tell which rule refused a row. | The names are part of the schema and are listed in the tests. |
@@ -231,9 +295,16 @@ the replaced value.
 | A file the scaffolder no longer returns is reported, not deleted | The writer cannot tell a stale generated file from one a person put there. | The file waits for a hand delete, and the command exits with 1 until it is gone. |
 | The root is found from the program's own folder, not from the working directory | A run started from any folder writes into the repository the program was built in. | `scaffold` works only from a build inside the repository. |
 | The root search exists twice in the repository, here and in Harness | Data does not reference Harness. | Two copies of one search to keep in step. This one returns null where the Harness one throws. |
-| The concurrency token is PostgreSQL's `xmin`, not a column of its own | PostgreSQL sets it on the insert and changes it on an update in a later transaction, so no schema script holds a version column and no code has to raise one. | It moves only when the job row itself is updated, so a save that changes only stage rows is not guarded. The model maps one column more than `information_schema` lists. |
+| The concurrency token is PostgreSQL's `xmin`, not a column of its own | PostgreSQL sets it on the insert and changes it on an update in a later transaction, so no schema script holds a version column and no code has to raise one. | It moves only when the job row itself is updated, so a save that changes only stage rows is not guarded, and the repository updates the job row on every save for that reason. The model maps one column more than `information_schema` lists. |
 | The token is mapped with the Fluent API in `OnModelCreatingPartial`, not with an attribute | The scaffold puts every other mapping in the context and none in attributes, so the whole model is configured in one form. | `Job.cs` alone does not show that `Xmin` is a token: the context file has to be read too. |
 | The property is named `Xmin`, after the column it maps to | A reader sees which value it holds, and the name does not suggest a version number that code raises. | The name is a PostgreSQL term, so code that uses the entity sees a database detail. |
+| A save loads the rows first and replaces the token's original value | EF Core then sends only the values that changed, and a column the mapping does not know, such as the six payload columns, is never written. | One query for each save before the update. |
+| Each call makes a context of its own from a factory | No call depends on what an earlier call left in a context. Microsoft's guide on the [infrastructure persistence layer](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/infrastructure-persistence-layer-design) shares one context among the repositories of a request scope instead. | No transaction spans two calls. |
+| Entries are saved one at a time, inside one transaction for the call | When several entry rows went into one save, the entries about the job were observed to be stored before the entries about a stage. That order was observed, not documented, and the ids of the entries must follow the order the job recorded them in. | One round trip for each entry, and a transaction begun by hand in each call that writes. |
+| The update time comes from a clock in the repository | The job has no update time, so the port carries no argument for a column the job does not have. | The repository needs a `TimeProvider`, and `updated_at` shows when a call ran, not when the job changed. |
+| The key columns of an entry row are set as values, and no navigation is assigned | The row is complete before a context tracks it, and building an entry needs no loaded stage row. | A key that names a missing job or stage is found only by the database, when the row is inserted. |
+| A job row that is gone is reported as a conflict | For the caller, a removed job and a changed job mean the same: its copy is out of date, and it has to load again. | The exception type does not tell the two apart. Only the missing inner exception shows that the row was gone at the load. |
+| The mapping types are public | The tests call them directly, with no database. | They are part of the project's public surface, though only the tests use them. |
 
 ## Known limits
 
@@ -258,9 +329,9 @@ the replaced value.
   reached, also when the server answered and refused a statement. The PostgreSQL error code at the
   end of the line tells the two apart.
 - The token does not see a save that changes only stage rows: two contexts that each change a
-  different stage of one job both succeed, and the job row's `xmin` stays the same. So the code
-  that saves a job has to update the job row on every save, for example by marking a property of
-  the job as modified, and that code is not built.
+  different stage of one job both succeed, and the job row's `xmin` stays the same. So
+  `JobRepository` marks `UpdatedAt` as modified on every save, which updates the job row and
+  moves its `xmin`.
 - A save after a property of the job was assigned the value it already held updates nothing: it
   returns 0 and `xmin` does not move. A property marked as modified makes the save update the row
   and move `xmin`, even when no value changed.
@@ -274,10 +345,25 @@ the replaced value.
 - A time must have the kind Utc. A time of kind Local or Unspecified is refused with a
   `DbUpdateException` around an `ArgumentException`, and nothing is stored. A seventh decimal digit
   of the seconds is cut, not rounded, so a time comes back unchanged only in whole microseconds.
+- No transaction spans two repository calls. A caller that adds a job and then saves it again
+  makes two separate units of work.
+- A job row that disappears between the load and the update of one save is reported as a
+  conflict, and no test reaches that moment through the repository.
+- A duplicate id on an add cannot be reached through the public API, and it has no test.
+- Every database error other than a conflict passes through the repository unchanged.
+- The repository begins its transactions by hand. EF Core's documentation notes that this does not
+  go together with a retrying execution strategy that is invoked implicitly, so a context factory
+  for the repository must not turn one on.
+- A commit whose result never arrives, such as when the connection breaks during the commit,
+  leaves the job without its new token, also when the commit took effect. The job's next save then
+  meets a conflict, and the caller has to load the job again.
+- The replaced original value of the token is documented for SQL Server's `rowversion`, in
+  Microsoft's Razor Pages tutorial for EF Core. For `xmin` it is shown by tests in this repository.
 
 ## Dependencies
 
-- Project references: none. It does not reference `PromptToPixels.Domain`.
+- Project references: `PromptToPixels.Domain`, for the job, its enums, its snapshots, and the
+  port `IJobRepository`, which the code in `Jobs/` maps and implements.
 - NuGet packages:
   - `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4, the EF Core provider for PostgreSQL. The
     generated model uses EF Core 10.0.15 through it, and the scaffolding code adds its design-time
@@ -317,9 +403,7 @@ The tests, and the local Postgres that many of them need, are described in the
 
 Nothing in this list exists today.
 
-- The repositories.
-- Code that updates the job row on every save, so that the token also guards a save that changes
-  only stage rows.
-- The mapping between the Domain enums and the stored lower-case values.
 - A database role with fewer rights for the application. The one user that `compose.yaml` creates
   is a superuser.
+- Any registration with dependency injection. No code registers the repository or a context
+  factory, and no code calls the repository except its tests.

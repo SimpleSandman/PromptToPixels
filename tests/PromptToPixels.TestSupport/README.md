@@ -2,8 +2,9 @@
 
 A helper library for tests. It holds the job test helpers that a test project can share: fixed
 values and builders for the Domain job, named starting states, and a capture of every public value
-of a job that compares by content. It holds no test of its own. Its only user is
-[PromptToPixels.Domain.Tests](../PromptToPixels.Domain.Tests/README.md).
+of a job that compares by content. It holds no test of its own. Its users are
+[PromptToPixels.Domain.Tests](../PromptToPixels.Domain.Tests/README.md) and
+[PromptToPixels.Data.Tests](../PromptToPixels.Data.Tests/README.md).
 
 ## Status
 
@@ -36,7 +37,9 @@ record equality the compiler makes covers every value.
 
 **Where the helpers are tested.** [JobCaptureTests](../PromptToPixels.Domain.Tests/Jobs/JobCaptureTests.cs)
 in PromptToPixels.Domain.Tests shows that the capture tells two jobs apart. `JobTestData` and
-`JobScenario` have no test of their own. Every job test in PromptToPixels.Domain.Tests uses them.
+`JobScenario` have no test of their own. Every job test in PromptToPixels.Domain.Tests uses them,
+and the repository tests in PromptToPixels.Data.Tests build their jobs with them and compare a
+stored job with a loaded one through `JobCapture`.
 
 ## Design decisions
 

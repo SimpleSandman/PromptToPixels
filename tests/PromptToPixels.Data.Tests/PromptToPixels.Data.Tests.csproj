@@ -13,6 +13,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PromptToPixels.Data\PromptToPixels.Data.csproj" />
+    <!-- The Domain job that the repository and mapping tests store, load, and compare. -->
+    <ProjectReference Include="..\..\src\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+    <!-- The shared job test helpers: JobTestData, JobScenario, and JobCapture. -->
+    <ProjectReference Include="..\PromptToPixels.TestSupport\PromptToPixels.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +34,8 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
     <!-- AddUserSecrets, which reads the connection string from the user's secrets file that UserSecretsId names. -->
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
+    <!-- FakeTimeProvider, the clock the repository tests give the repository. -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- Runs the tests, on Microsoft Testing Platform. -->
     <PackageReference Include="xunit.v3" />
     <!-- EF Core's design-time services. Data's reference to this package is private, so it does not flow here, and the

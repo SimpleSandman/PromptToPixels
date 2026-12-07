@@ -3,10 +3,10 @@
 Tests for [PromptToPixels.Data](../../src/PromptToPixels.Data/README.md), and for the two
 repository files that set up the local Postgres, [compose.yaml](../../compose.yaml) and
 [.env.example](../../.env.example). The scratch database tests, the runner and command tests, the
-schema tests, the scaffold tests, and the tests of the generated model and of what it stores need
-the local Postgres server. The tests of names, hashes, lists, the embedded scripts, generated file names, the root
-search, the writer, the test helpers, the project files, and the repository files run in process
-with no server. No test here is in the Benchmark category. A test run starts, stops, and removes no container, because the test
+schema tests, the scaffold tests, the tests of the generated model and of what it stores, and the
+job repository tests need the local Postgres server. The tests of names, hashes, lists, the embedded scripts, generated file names, the root
+search, the writer, the test helpers, the project files, the repository files, the job mapping,
+and the repository's argument checks run in process with no server. No test here is in the Benchmark category. A test run starts, stops, and removes no container, because the test
 command runs without asking and containers are the user's to start and stop.
 
 ## How to run
@@ -64,10 +64,10 @@ The `Benchmark` category is for tests that load and unload models on the real GP
 has none, so the filter leaves its count unchanged. The filter syntax and the Benchmark guard are
 described in the [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-05 on Windows, with the local Postgres running: 558 tests, all passed, none
+Observed on 2026-12-07 on Windows, with the local Postgres running: 697 tests, all passed, none
 skipped.
 
-The tests create and drop 56 scratch databases in one run, 17 for the class fixtures and 39 in
+The tests create and drop 63 scratch databases in one run, 24 for the class fixtures and 39 in
 single tests, so this project is slower than the others. That number is counted from the code, not
 measured. Every test that expects PostgreSQL to refuse a statement leaves one error line in the
 log of the Postgres container. That is expected.
@@ -127,9 +127,21 @@ Neither message shows the connection string.
 | [JsonMeaningTests](Persistence/JsonMeaningTests.cs) | `JsonMeaning`, a test helper | The same text, keys in another order, another value, an array in another order, and JSON null against itself and against an empty object. |
 | [JobTokenModelTests](Persistence/JobTokenModelTests.cs) | The concurrency token in the model | `Job.Xmin` is a public `uint`, maps to the column `xmin`, is a concurrency token, and is generated on add and update. `Job` has exactly one token, and `JobStage` and `JobEvent` have none. |
 | [JobTokenSaveTests](Persistence/JobTokenSaveTests.cs) | `Job.Xmin` around a save | After an insert, a load, and an update, the entity holds the row's `xmin`, and a second save of the same context succeeds. A value assigned again saves nothing and leaves `xmin` (observed). A property marked modified updates the row. Two plain updates in one transaction keep one `xmin`, and two saves of a context in one transaction give two values (observed). |
-| [JobTokenConflictTests](Persistence/JobTokenConflictTests.cs) | Conflicts on the job row | An out-of-date token throws `DbUpdateConcurrencyException`. Changes to two different stages from two contexts both succeed and leave `xmin`. With the job row updated in both saves, the second fails as a whole. A fresh load after a conflict saves. An attached job with an old token fails, and with the current one succeeds. A replaced original value of the token is the one compared (observed). |
+| [JobTokenConflictTests](Persistence/JobTokenConflictTests.cs) | Conflicts on the job row | An out-of-date token throws `DbUpdateConcurrencyException`. Changes to two different stages from two contexts both succeed and leave `xmin`. With the job row updated in both saves, the second fails as a whole. A fresh load after a conflict saves. An attached job with an old token fails, and with the current one succeeds. A replaced original value of the token is the one compared (observed). A save for a job whose rows were deleted by SQL throws `DbUpdateConcurrencyException`. |
 | [StoredJsonTests](Persistence/StoredJsonTests.cs) | The three `jsonb` columns of a stage | An object comes back with the same meaning in other text, on each column. A duplicate key keeps its last value. A C# null is SQL NULL, and the text `null` is JSON null. Three texts that are not JSON are refused with `22P02` inside a `DbUpdateException`, and nothing is stored. |
 | [StoredTimeTests](Persistence/StoredTimeTests.cs) | The six `timestamptz` columns of the model | Each returns a Utc time with its kind and ticks. Local and Unspecified are refused with a `DbUpdateException` around an `ArgumentException` (observed). A seventh digit is cut (observed), and whole microseconds come back unchanged. |
+| [StoredEnumTextTests](Jobs/StoredEnumTextTests.cs) | The four text classes in `Jobs/`, with no server | Each member to its literal text and back. The empty text, a known text with an upper-case first letter, and a text of another mapping are refused, and so are null, naming `text`, and the value 999. Every defined member round-trips, so a member added later fails until it gets a text. |
+| [StoredTimeConversionTests](Jobs/StoredTimeConversionTests.cs) | `StoredTime`, with no server | Kind Utc, and the same instant for a time at +02:00. Ticks that end in 1, 5, or 9 are cut, never rounded, and whole microseconds are kept. Local and Unspecified are refused. The smallest and the largest value convert both ways, and whole microseconds survive both directions. |
+| [JobMappingTests](Jobs/JobMappingTests.cs) | `JobMapping`, on plain objects | A new job's rows against literals, with `Xmin` at 0 and the payloads null. Entry rows for a job entry and a stage entry, with no navigation set, the eight entries of a whole run in order, and an unknown kind refused. A snapshot from stage rows in reverse order, with the token from `Xmin`. Four unreadable rows refused. `Apply` sets the changeable values, keeps the fixed columns and the payloads, and refuses rows without one stage. |
+| [StoredJobExceptionTests](Jobs/StoredJobExceptionTests.cs) | `StoredJobException` | The job id and the inner exception come back. The type is sealed and derives directly from `Exception`. |
+| [TestContextFactoryTests](Jobs/TestContextFactoryTests.cs) | `TestContextFactory`, a test helper | Each of the two methods returns a new context on each call and counts it. |
+| [JobRepositoryGuardTests](Jobs/JobRepositoryGuardTests.cs) | The argument checks of `JobRepository`, with no server | A null factory, clock, or job, each naming its parameter. A job with a token given to `AddAsync`, and one without a token given to `SaveAsync`, are refused before any context is made, and the job is unchanged. |
+| [JobRepositoryAddTests](Jobs/JobRepositoryAddTests.cs) | `AddAsync` | The job row and three pending stage rows, by SQL. The token equals `xmin`, and the entries are emptied. `updated_at` is the clock's time, cut. The eight entries of a whole run are stored in the order the job recorded them, compared by position: the order probe. The payload columns stay NULL. A load gives the same capture. |
+| [JobRepositoryGetTests](Jobs/JobRepositoryGetTests.cs) | `GetAsync` | Null for an unknown id. No pending entries. The token equals `xmin`. A cancelled job with a requester, stored by SQL. Stage rows inserted in reverse come back in order. Two stage rows give `StoredJobException` with the `ArgumentException` of `Restore` inside. |
+| [JobRepositorySaveTests](Jobs/JobRepositorySaveTests.cs) | `SaveAsync` | New values, the two new entries in recorded order, and the new token. A save with nothing changed, and a second save with the clock not advanced, still move `xmin`. Two saves in a row. `updated_at` cut. Earlier entries keep their ids and values. Payload values written by SQL are kept, the JSON compared by value. A cancelled job stored by SQL survives a load, a save, and a load. Each call asks for one context. |
+| [JobRepositoryConflictTests](Jobs/JobRepositoryConflictTests.cs) | Conflicts through the repository | A copy saved after another copy, two copies that change different stages from a state set up by SQL, a row touched by SQL, and rows deleted by SQL each give `JobConcurrencyException` and store nothing. A fresh load after a conflict saves. A stage row deleted by SQL gives `StoredJobException`. |
+| [JobRepositoryAtomicityTests](Jobs/JobRepositoryAtomicityTests.cs) | All or nothing in one writing call | With a test constraint that refuses an entry about the job, an add and a save each throw `DbUpdateException` with SQLSTATE `23514` inside. No row of the add is stored, the save leaves the rows and `xmin` as they were, and the job is unchanged. |
+| [JobRoundTripTests](Jobs/JobRoundTripTests.cs) | The repository as a round trip | Fifteen states, each with an equal capture after a load and the stored texts as literals. Three runs saved and loaded after every change. A save changes only the token and the entry list. Times with a seventh digit. |
 | [ComposeVariablesTests](RepoFiles/ComposeVariablesTests.cs) | `ComposeVariables.Find`, a test helper | Twenty texts: each operator after a name, a nested reference, `$$` before a name or a brace, a reference without braces, repeated names, and cut-off text such as `$`, `${`, and `${A`. |
 | [EnvTemplateTests](RepoFiles/EnvTemplateTests.cs) | `EnvTemplate.Parse`, a test helper | Empty text, comments and blank lines, empty and set values, trimming, a second `=`, carriage return and line feed endings, four malformed lines, and a name twice. |
 | [RepoFileTextTests](RepoFiles/RepoFileTextTests.cs) | `RepoFileText.CodeLines`, a test helper | A comment line and an empty line are left out, an indented line is trimmed, an indented comment is left out, and a `#` after other text is kept. |
@@ -149,7 +161,18 @@ Neither message shows the connection string.
   `Persistence/` tests the generated model, its hand-written half, and what it stores, and holds
   `GeneratedModelComparison`, `GeneratedModelFolder`, `PublicSurface`, `PersistenceRows`, and
   `JsonMeaning`, in the namespace `PromptToPixels.Data.Tests.Persistence`. `RepoFiles/` holds the helpers and tests for the two
-  repository files.
+  repository files. `Jobs/` tests `Jobs/` in the source project and holds `TestContextFactory`,
+  `StoredJobState`, and `RepositoryStates`, in the namespace `PromptToPixels.Data.Tests.Jobs`. The
+  job helpers `JobTestData`, `JobScenario`, and `JobCapture` come from
+  [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md), and the files call them by
+  their class name.
+- **Repository tests**: a test holds the repository as `IJobRepository`, made from a
+  `TestContextFactory` on the class's database and a `FakeTimeProvider` with a start time the test
+  chooses. It compares two jobs through `JobCapture` and checks stored values by SQL. The files in
+  `Jobs/` name the generated entities through the aliases `StoredJob`, `StoredJobStage`, and
+  `StoredJobEvent`, so `Job` always means the Domain type. Each test stores a job of its own. One
+  class changes its database: `JobRepositoryAtomicityTests` adds a CHECK constraint to
+  `job_events` in its own scratch database, which no other class uses.
 - **Comments**: every test class has a summary and an "Interview angle" remark. Every test has a
   comment that starts with "Proves". See rule 4 in [CLAUDE.md](../../CLAUDE.md).
 - **Two database fixtures, one database per class**: a class that needs an empty database names
@@ -248,8 +271,9 @@ creates a scratch database with the schema, scaffolds the model from it once for
 the generated files in memory, and drops the database before the first test runs. The scaffold
 command tests write only into temporary roots under the test output folder. The persistence tests
 build their jobs in code with [PersistenceRows](Persistence/PersistenceRows.cs), from the same
-values as the schema test rows, so no fixture file holds them. The number of scratch databases a
-run creates, 56, is given under How to run. The project texts of
+values as the schema test rows, so no fixture file holds them. The repository tests build their
+jobs with `JobTestData` and [RepositoryStates](Jobs/RepositoryStates.cs), through the job's own
+methods. The number of scratch databases a run creates, 63, is given under How to run. The project texts of
 the package reference tests are literals in the test code.
 
 ## Toolchain
@@ -265,8 +289,11 @@ the package reference tests are literals in the test code.
 - `<UserSecretsId>prompttopixels-dev</UserSecretsId>` names the user's secrets file. The id is not a
   secret. PromptToPixels.SchemaTool carries the same id.
 - Two `None` items with `Link` copy the repository files to `RepoFiles` under the output folder.
-- One project reference, to `PromptToPixels.Data`. The tests use Npgsql's and EF Core's types
-  through it.
+- Three project references: `PromptToPixels.Data`, through which the tests use Npgsql's and EF
+  Core's types, `PromptToPixels.Domain`, and
+  [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md) for the job helpers.
+- `Microsoft.Extensions.TimeProvider.Testing` 10.11.0 provides `FakeTimeProvider`, the clock the
+  repository tests give the repository.
 - `Microsoft.EntityFrameworkCore.Design` 10.0.15, a plain reference. Data references the design
   package privately, so it does not flow here, and the tests run Data's scaffolding code, so this
   project brings the package itself.
@@ -318,7 +345,6 @@ These gaps exist today. Nothing in this list is tested.
   in `.Internal`, are checked by reading the code and by the build.
 - A delete with an out-of-date token. Only updates are tested.
 - The `AutoSavepointsEnabled` setting switched off. Every transaction test runs with the default.
-- A save of a job that another context deleted first.
 - `Update` of a job that no context loaded. Only `Attach` is tested.
 - JSON that is not an object at the top level, or that holds characters outside ASCII or escape
   sequences.
@@ -326,3 +352,13 @@ These gaps exist today. Nothing in this list is tested.
 - The entity's `Xmin` after a save that failed.
 - That the hand-written files hold no attribute, no column name, and no column type, and that
   `JobStage` and `JobEvent` have no hand-written half, are checked by reading the code.
+- Exceptions that pass through the repository unchanged: a `DbUpdateException` other than a
+  refused entry row, a failed connection, and a cancellation. Only a refused entry row is tested,
+  in `JobRepositoryAtomicityTests`.
+- A job row that disappears between the load and the update of one save.
+- A duplicate id on an add.
+- A commit whose result never arrives.
+- That each call reads the clock once, that `GetAsync` begins no transaction, and that no context
+  or transaction lives from one call to the next, are checked by reading the code.
+- The texts of the messages of `StoredJobException`, of the mapping refusals, and of the
+  repository's argument checks. The tests pin types and parameter names only.

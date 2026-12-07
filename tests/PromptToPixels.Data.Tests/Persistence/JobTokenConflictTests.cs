@@ -12,15 +12,16 @@ namespace PromptToPixels.Data.Tests.Persistence;
 
 /// <summary>
 /// Tests conflicts on the job row: a save with an out-of-date token, saves that change only stage rows, a save that
-/// fails as a whole, a fresh load after a conflict, an entity attached without loading, and a replaced original value
-/// of the token.
+/// fails as a whole, a fresh load after a conflict, an entity attached without loading, a replaced original value of
+/// the token, and a save for a job whose rows are gone.
 /// </summary>
 /// <remarks>
 /// Interview angle: what optimistic concurrency guards, and what it does not. The token sits on the job row only, so
 /// two contexts that change different stage rows never meet it, while a save that also updates the job row is refused
 /// as a whole when another save came first. Each test uses two or three contexts on one job, the way two workers would,
 /// and checks the stored values by SQL afterward, so a refused save is shown to have stored nothing. One test records
-/// what a replaced original value does, which no documentation page describes.
+/// what a replaced original value does. Microsoft's Razor Pages tutorial for EF Core describes that step for a SQL
+/// Server rowversion token, and no page read for this project describes it for the xmin token through Npgsql.
 /// </remarks>
 public class JobTokenConflictTests(SchemaDatabaseFixture fixture) : IClassFixture<SchemaDatabaseFixture>
 {
@@ -169,10 +170,11 @@ public class JobTokenConflictTests(SchemaDatabaseFixture fixture) : IClassFixtur
 
     // Proves what a replaced original value of the token does on a loaded entity. The job is loaded after a touch by
     // SQL, so the context holds the current value, and the token's original value is then set to the value read before
-    // the touch. Observed on 2026-12-05 with EF Core 10.0.15, Npgsql 10.0.4, and PostgreSQL 18, and not documented: the
-    // save threw DbUpdateConcurrencyException and the stored status stayed queued, so the update compared the row with
-    // the replaced original value. The other possible results, an InvalidOperationException with the status still
-    // queued, or a save with no exception that stores running, were not seen.
+    // the touch. Observed on 2026-12-05 with EF Core 10.0.15, Npgsql 10.0.4, and PostgreSQL 18, and not documented for
+    // the xmin token through Npgsql: the save threw DbUpdateConcurrencyException and the stored status stayed queued, so
+    // the update compared the row with the replaced original value. The other possible results, an
+    // InvalidOperationException with the status still queued, or a save with no exception that stores running, were not
+    // seen.
     [Fact]
     public async Task SaveChanges_OriginalXminReplacedWithStale_ThrowsConcurrencyException()
     {
@@ -191,6 +193,35 @@ public class JobTokenConflictTests(SchemaDatabaseFixture fixture) : IClassFixtur
         // Only the type is compared, so a failure prints type names and never an exception message.
         Assert.Equal(typeof(DbUpdateConcurrencyException), caught?.GetType());
         Assert.Equal("queued", await StoredJobStatusAsync(jobId));
+    }
+
+    // Proves a save for a job whose rows are gone throws DbUpdateConcurrencyException: a context loads the job, its rows
+    // are deleted by SQL in the order entries, stages, job, and the context saves the status running. The update matches
+    // no row, and EF Core's documentation says that such an update throws this exception.
+    [Fact]
+    public async Task SaveChanges_RowsDeletedBySql_ThrowsConcurrencyException()
+    {
+        Guid jobId = Guid.NewGuid();
+        await PersistenceRows.StoreJobAsync(ConnectionString, jobId);
+        await using PromptToPixelsDbContext context = PersistenceRows.CreateContext(ConnectionString);
+        Job job = await LoadJobAsync(context, jobId);
+        await SchemaQuery.ExecuteAsync(
+            ConnectionString,
+            "DELETE FROM job_events WHERE job_id = @id",
+            ("id", NpgsqlDbType.Uuid, jobId));
+        await SchemaQuery.ExecuteAsync(
+            ConnectionString,
+            "DELETE FROM job_stages WHERE job_id = @id",
+            ("id", NpgsqlDbType.Uuid, jobId));
+        await SchemaQuery.ExecuteAsync(
+            ConnectionString,
+            "DELETE FROM jobs WHERE id = @id",
+            ("id", NpgsqlDbType.Uuid, jobId));
+
+        job.Status = "running";
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => context.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
     // Loads the job with the given id, without its stages.

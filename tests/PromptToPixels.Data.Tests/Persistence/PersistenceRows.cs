@@ -19,8 +19,8 @@ namespace PromptToPixels.Data.Tests.Persistence;
 /// <para>
 /// The entities hold the same values as the valid rows of <see cref="SchemaRow"/>: a queued job with the prompt
 /// <c>a lighthouse on a cliff at sunset</c>, the seed 42, the workflow name <c>text-to-image</c>, and the fixed time,
-/// and three pending stages. Statuses and stage types are the stored lower-case texts, written as literals, because no
-/// mapping to the Domain enums exists yet.
+/// and three pending stages. Statuses and stage types are the stored lower-case texts, written as literals, because these
+/// helpers build the stored rows directly, below the mapping to the Domain enums.
 /// </para>
 /// <para>
 /// The SQL helpers go through <see cref="SchemaQuery"/>, so each call opens a connection of its own and every value is
