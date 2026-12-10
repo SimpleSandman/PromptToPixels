@@ -2,7 +2,7 @@ using Npgsql;
 
 using PromptToPixels.Data.Schema;
 using PromptToPixels.Data.Scratch;
-using PromptToPixels.Data.Tests.Scratch;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 

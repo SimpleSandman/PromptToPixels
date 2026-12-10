@@ -6,15 +6,16 @@
   <PropertyGroup>
     <!-- xunit.v3 on Microsoft Testing Platform builds the test project as its own executable. -->
     <OutputType>Exe</OutputType>
-    <!-- Names the user's secrets file, which holds the connection string for the local Postgres. The id itself
-         is not a secret. Other projects that need the same connection string are meant to carry the same id. -->
-    <UserSecretsId>prompttopixels-dev</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PromptToPixels.Data\PromptToPixels.Data.csproj" />
     <!-- The Domain job that the repository and mapping tests store, load, and compare. -->
     <ProjectReference Include="..\..\src\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+    <!-- The shared database test helpers: TestDatabaseSettings, TestDatabaseSource, TestDatabaseFactory, and FixedTime.
+         That project carries the UserSecretsId and the configuration packages that reading the connection string
+         needs. -->
+    <ProjectReference Include="..\PromptToPixels.Data.TestSupport\PromptToPixels.Data.TestSupport.csproj" />
     <!-- The shared job test helpers: JobTestData, JobScenario, and JobCapture. -->
     <ProjectReference Include="..\PromptToPixels.TestSupport\PromptToPixels.TestSupport.csproj" />
   </ItemGroup>
@@ -27,13 +28,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- ConfigurationBuilder, which Scratch/TestDatabaseSettings.cs uses to build its two configuration roots. -->
-    <PackageReference Include="Microsoft.Extensions.Configuration" />
-    <!-- AddEnvironmentVariables, which reads the connection string from the variable
-         ConnectionStrings__PromptToPixels when one is set. -->
-    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
-    <!-- AddUserSecrets, which reads the connection string from the user's secrets file that UserSecretsId names. -->
-    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
     <!-- FakeTimeProvider, the clock the repository tests give the repository. -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- Runs the tests, on Microsoft Testing Platform. -->

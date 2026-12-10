@@ -2,6 +2,7 @@ using NpgsqlTypes;
 
 using PromptToPixels.Data.Scratch;
 using PromptToPixels.Data.Tests.Schema;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 

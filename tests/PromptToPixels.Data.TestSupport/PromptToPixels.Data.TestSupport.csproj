@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
+
+  <!-- A plain class library: it holds no tests, so it has no OutputType and no test package. -->
+
+  <PropertyGroup>
+    <!-- Names the user's secrets file, which holds the connection string for the local Postgres. The id itself
+         is not a secret. TestDatabaseSettings.Read calls AddUserSecrets<TestDatabaseSettings>, so the id has to belong
+         to the assembly that holds that type, which is this one. Other projects that need the same connection string
+         carry the same id. -->
+    <UserSecretsId>prompttopixels-dev</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ScratchDatabase, which TestDatabaseFactory creates, and Npgsql's exception type, which it catches. Npgsql comes
+         in through Data. -->
+    <ProjectReference Include="..\..\src\PromptToPixels.Data\PromptToPixels.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ConfigurationBuilder, which TestDatabaseSettings.cs uses to build its two configuration roots. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <!-- AddEnvironmentVariables, which reads the connection string from the variable
+         ConnectionStrings__PromptToPixels when one is set. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
+    <!-- AddUserSecrets, which reads the connection string from the user's secrets file that UserSecretsId names. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
+  </ItemGroup>
+
+</Project>

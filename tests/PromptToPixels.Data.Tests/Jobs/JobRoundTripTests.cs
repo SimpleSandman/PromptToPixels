@@ -5,6 +5,7 @@ using NpgsqlTypes;
 using PromptToPixels.Data.Jobs;
 using PromptToPixels.Data.Tests.Schema;
 using PromptToPixels.Data.Tests.Scratch;
+using PromptToPixels.Data.TestSupport;
 using PromptToPixels.Domain.Jobs;
 using PromptToPixels.TestSupport.Jobs;
 

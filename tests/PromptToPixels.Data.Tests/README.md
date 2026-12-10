@@ -25,9 +25,11 @@ for .NET.
    docker compose up -d --wait
    ```
 
-3. Store the connection string as a user secret of this project, with the same password. Either
-   open "Manage User Secrets" on this project in Visual Studio, if its menu offers that, and save
-   this JSON:
+3. Store the connection string as a user secret, with the same password. The secrets id lives in
+   [PromptToPixels.Data.TestSupport](../PromptToPixels.Data.TestSupport/README.md), the helper
+   library that reads the connection string, so the secret belongs to that project. Either open
+   "Manage User Secrets" on that project in Visual Studio, if its menu offers that, and save this
+   JSON:
 
    ```json
    { "ConnectionStrings:PromptToPixels": "Host=127.0.0.1;Port=5432;Database=prompttopixels;Username=prompttopixels;Password=<password>" }
@@ -36,7 +38,7 @@ for .NET.
    or run this:
 
    ```shell
-   dotnet user-secrets set "ConnectionStrings:PromptToPixels" "Host=127.0.0.1;Port=5432;Database=prompttopixels;Username=prompttopixels;Password=<password>" --project tests\PromptToPixels.Data.Tests
+   dotnet user-secrets set "ConnectionStrings:PromptToPixels" "Host=127.0.0.1;Port=5432;Database=prompttopixels;Username=prompttopixels;Password=<password>" --project tests\PromptToPixels.Data.TestSupport
    ```
 
 The user secrets file is JSON under the user profile, outside the repository, and it is not
@@ -44,7 +46,7 @@ encrypted, so the password is a throwaway. Where no user secret exists, the envi
 `ConnectionStrings__PromptToPixels` supplies the connection string. When both are set, the
 environment variable wins, which is how a run on another machine supplies its own.
 [PromptToPixels.SchemaTool](../../src/PromptToPixels.SchemaTool/README.md) carries the same
-`UserSecretsId`, so it reads the same secret.
+`UserSecretsId` as PromptToPixels.Data.TestSupport, so it reads the same secret.
 
 ### Run the tests
 
@@ -92,8 +94,8 @@ Neither message shows the connection string.
 |---|---|---|
 | [ScratchDatabaseNameTests](Scratch/ScratchDatabaseNameTests.cs) | `ScratchDatabaseName` | `Create` gives 41 characters with the prefix that pass the check, and two calls differ. The prefix as a literal. Three names of the exact shape pass. Sixteen texts fail: null, empty, a space, `prompttopixels`, `postgres`, `template1`, the bare prefix, 31 and 33 digits, the prefix or digits in upper case, a `g`, a space before or after, and a semicolon or apostrophe at the end. A trailing line feed fails. `EnsureValid` throws exactly `ArgumentException` naming `name`, and returns for a valid name. |
 | [ScratchDatabaseGuardTests](Scratch/ScratchDatabaseGuardTests.cs) | The argument checks of `ScratchDatabase.CreateAsync` and `DropAsync`, with no server | `DropAsync` refuses `prompttopixels`, null, empty, `postgres`, `template1`, and the bare prefix, naming `name`. Null, empty, and blank connection strings are refused by both methods, naming `serverConnectionString`. With a null connection string and a bad name, `DropAsync` names `name`, so the name is checked first. |
-| [TestDatabaseSettingsTests](Scratch/TestDatabaseSettingsTests.cs) | `TestDatabaseSettings`, with plain words as values | The environment value alone, both values (the environment wins), and a null, empty, or blank environment value (the secret is used). Four mixes of missing values throw with the whole literal message. `ToString` names only the source. The two constants. Both "could not connect" messages as literals, and an undefined source throws naming `source`. |
-| [ScratchDatabaseTests](Scratch/ScratchDatabaseTests.cs) | `ScratchDatabase` and `TestDatabase` against the local Postgres | The fixture's database has a scratch name and is listed in `pg_database`. Its connection string reaches it (`current_database()`) and keeps the server's host, port, user, and password. The server is PostgreSQL 18. `DisposeAsync` drops a database after a connection to it was opened and closed. A second `DisposeAsync`, and one after `DropAsync`, throw nothing. Dropping a name that names no database throws nothing. A wrong password gives the "could not connect" message with SQLSTATE `28P01` inside, and neither password appears in the exception text. `ToString` is the name. |
+| [TestDatabaseSettingsTests](Scratch/TestDatabaseSettingsTests.cs) | `TestDatabaseSettings` from PromptToPixels.Data.TestSupport, with plain words as values | The environment value alone, both values (the environment wins), and a null, empty, or blank environment value (the secret is used). Four mixes of missing values throw with the whole literal message. `ToString` names only the source. The two constants. Both "could not connect" messages as literals, and an undefined source throws naming `source`. |
+| [ScratchDatabaseTests](Scratch/ScratchDatabaseTests.cs) | `ScratchDatabase` and `TestDatabaseFactory` against the local Postgres | The fixture's database has a scratch name and is listed in `pg_database`. Its connection string reaches it (`current_database()`) and keeps the server's host, port, user, and password. The server is PostgreSQL 18. `DisposeAsync` drops a database after a connection to it was opened and closed. A second `DisposeAsync`, and one after `DropAsync`, throw nothing. Dropping a name that names no database throws nothing. A wrong password gives the "could not connect" message with SQLSTATE `28P01` inside, and neither password appears in the exception text. `ToString` is the name. |
 | [ScratchDatabaseSchemaTests](Scratch/ScratchDatabaseSchemaTests.cs) | `ScratchDatabase.CreateWithSchemaAsync`, and eight creations at once | A time at offset +02:00 gives the four tables and a journal of the two scripts with their hashes and the time in UTC. The database has a scratch name, is listed, and is gone after `DisposeAsync`. Null, empty, and blank connection strings are refused, naming `serverConnectionString`. Eight `CreateAsync` calls started together all succeed with eight different names. |
 | [SchemaScriptNameTests](Schema/SchemaScriptNameTests.cs) | `SchemaScriptName` | Six names of the exact shape pass, `0000-a.sql` included. Twenty texts fail: no word, three or five digits, a letter in the number, an underscore, upper case, another or no extension, two hyphens, a trailing hyphen, a dot or space inside, padding, and a folder. A trailing line feed, an Arabic-Indic digit, and a letter outside ASCII fail. `NumberOf` reads 1, 42, 9999, and 0, and refuses a bad name naming `name`. |
 | [SchemaScriptTests](Schema/SchemaScriptTests.cs) | `SchemaScript` | A null name and a null text are refused by name. A bad name and an empty text are kept as given. |
@@ -150,11 +152,14 @@ Neither message shows the connection string.
 ## Conventions
 
 - **Names**: `Member_Condition_Expected`, for example `DropAsync_NameOfNoDatabase_ThrowsNothing`.
-- **Layout**: `Scratch/` tests `Scratch/` in the source project and holds the settings reader,
-  `TestDatabase`, and the two fixtures, in the namespace `PromptToPixels.Data.Tests.Scratch`.
+- **Layout**: `Scratch/` tests `Scratch/` in the source project and the settings reader, and holds
+  the two fixtures, in the namespace `PromptToPixels.Data.Tests.Scratch`.
   `Schema/` tests `Schema/` in the source project and the tables the scripts create, and holds the
-  helpers `FixedTime`, `SchemaRow`, `SchemaQuery`, `SchemaAssert`, `JournalEntry`, and
-  `SkipPhrases`, in the namespace `PromptToPixels.Data.Tests.Schema`. `Scaffolding/` tests
+  helpers `SchemaRow`, `SchemaQuery`, `SchemaAssert`, `JournalEntry`, and
+  `SkipPhrases`, in the namespace `PromptToPixels.Data.Tests.Schema`. The database helpers
+  `TestDatabaseSettings`, `TestDatabaseSource`, `TestDatabaseFactory`, and `FixedTime` come from
+  [PromptToPixels.Data.TestSupport](../PromptToPixels.Data.TestSupport/README.md), in the
+  namespace `PromptToPixels.Data.TestSupport`. `Scaffolding/` tests
   `Scaffolding/` in the source project and the `scaffold` command, and holds
   `ScaffoldedModelFixture`, `TempRepository`, `PackageReferenceCheck`, and
   `SerialDatabaseCollection`, in the namespace `PromptToPixels.Data.Tests.Scaffolding`.
@@ -227,7 +232,7 @@ Neither message shows the connection string.
   prints type names only.
 - **Typed parameters**: every value a test sends to the server is a parameter with its type set,
   a NULL included. Table and column names come only from literals in test code.
-- **One fixed time**: [FixedTime](Schema/FixedTime.cs) holds 2026-01-02 03:04:05 UTC, the time the
+- **One fixed time**: [FixedTime](../PromptToPixels.Data.TestSupport/FixedTime.cs) holds 2026-01-02 03:04:05 UTC, the time the
   fixtures and the schema tests pass to the runner and put in every time column.
 - **Fail, not skip**: with no connection string or no server, the database tests fail with a
   message that names the fix, so a missing database cannot pass unnoticed.
@@ -284,14 +289,14 @@ the package reference tests are literals in the test code.
 - [global.json](../../global.json) sets `"test": { "runner": "Microsoft.Testing.Platform" }`.
 - No VSTest packages (`Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio`).
   [CLAUDE.md](../../CLAUDE.md) explains why.
-- `Microsoft.Extensions.Configuration`, `Microsoft.Extensions.Configuration.EnvironmentVariables`,
-  and `Microsoft.Extensions.Configuration.UserSecrets`, each 10.0.15, for the settings reader.
-- `<UserSecretsId>prompttopixels-dev</UserSecretsId>` names the user's secrets file. The id is not a
-  secret. PromptToPixels.SchemaTool carries the same id.
+- No `UserSecretsId` and no configuration package: the settings reader and the secrets id are in
+  [PromptToPixels.Data.TestSupport](../PromptToPixels.Data.TestSupport/README.md).
 - Two `None` items with `Link` copy the repository files to `RepoFiles` under the output folder.
-- Three project references: `PromptToPixels.Data`, through which the tests use Npgsql's and EF
-  Core's types, `PromptToPixels.Domain`, and
-  [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md) for the job helpers.
+- Four project references: `PromptToPixels.Data`, through which the tests use Npgsql's and EF
+  Core's types, `PromptToPixels.Domain`,
+  [PromptToPixels.Data.TestSupport](../PromptToPixels.Data.TestSupport/README.md) for the database
+  helpers, and [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md) for the job
+  helpers.
 - `Microsoft.Extensions.TimeProvider.Testing` 10.11.0 provides `FakeTimeProvider`, the clock the
   repository tests give the repository.
 - `Microsoft.EntityFrameworkCore.Design` 10.0.15, a plain reference. Data references the design
@@ -303,9 +308,10 @@ the package reference tests are literals in the test code.
 
 These gaps exist today. Nothing in this list is tested.
 
-- A server that cannot be reached at all, for `TestDatabase`. Its "could not connect" message is
-  tested only for a wrong password. The command's line for an unreachable server is tested.
-- The message wrapping of `TestDatabase.CreateWithSchemaAsync`.
+- A server that cannot be reached at all, for `TestDatabaseFactory`. Its "could not connect"
+  message is tested only for a wrong password. The command's line for an unreachable server is
+  tested.
+- The message wrapping of `TestDatabaseFactory.CreateWithSchemaAsync`.
 - A database left behind when a run is killed. It keeps its `p2p_test_` name and can be dropped by
   hand.
 - Many databases created at once. One test starts eight `CREATE DATABASE` commands together, and

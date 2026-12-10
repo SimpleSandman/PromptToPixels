@@ -6,6 +6,7 @@ using NpgsqlTypes;
 
 using PromptToPixels.Data.Persistence;
 using PromptToPixels.Data.Tests.Schema;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 

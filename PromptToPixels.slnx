@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PromptToPixels.Data.Tests/PromptToPixels.Data.Tests.csproj" />
+    <Project Path="tests/PromptToPixels.Data.TestSupport/PromptToPixels.Data.TestSupport.csproj" />
     <Project Path="tests/PromptToPixels.Domain.Tests/PromptToPixels.Domain.Tests.csproj" />
     <Project Path="tests/PromptToPixels.Harness.Tests/PromptToPixels.Harness.Tests.csproj" />
     <Project Path="tests/PromptToPixels.Integrations.Tests/PromptToPixels.Integrations.Tests.csproj" />

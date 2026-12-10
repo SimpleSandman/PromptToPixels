@@ -1,4 +1,4 @@
-namespace PromptToPixels.Data.Tests.Scratch;
+namespace PromptToPixels.Data.TestSupport;
 
 /// <summary>Where the connection string for the test database came from.</summary>
 /// <remarks>

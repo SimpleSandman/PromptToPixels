@@ -40,8 +40,8 @@ through it to create and drop its scratch database.
 environment variable `ConnectionStrings__PromptToPixels`, and the user secret of that name in the
 secrets file that `UserSecretsId` names. The environment variable wins when it holds a value that
 is not empty or only white space, as given and not trimmed. Otherwise the user secret is used under
-the same condition. The id `prompttopixels-dev` is the one the Data.Tests project file carries, so
-the secret is set once for both. How to set it is described in the
+the same condition. The id `prompttopixels-dev` is the one the PromptToPixels.Data.TestSupport
+project file carries, so the secret is set once for both. How to set it is described in the
 [Data.Tests README](../../tests/PromptToPixels.Data.Tests/README.md#once-start-postgres-and-store-the-connection-string).
 
 **What it does.** `Program.cs` passes the arguments, the connection string, the current time in
@@ -78,7 +78,7 @@ database name, or a full path.
 |---|---|---|
 | The command's logic lives in `SchemaToolCommand` in Data | Tests drive every rule against scratch databases, without starting a process. | `Program.cs` itself has no test. |
 | `Program.cs` only reads the configuration and the clock | What cannot be tested stays as small as it can be. | The console needs Data for everything else. |
-| The same `UserSecretsId` as Data.Tests | One secret serves the tests and the command. | Both projects reach the same database settings. |
+| The same `UserSecretsId` as PromptToPixels.Data.TestSupport | One secret serves the tests and the command. | Both projects reach the same database settings. |
 | Each source is read on a root of its own | The choice between the two values is made in tested code. | Two configuration roots for one key. |
 | Distinct codes for wrong use and for a failed run | A caller can tell a typo from a database problem. | Three codes to remember. |
 | `Program.cs` passes its own folder, not the working directory | `scaffold` searches for the repository root from the folder the program was built into, so the folder a run starts from does not decide where the files go. | `scaffold` works only from a build inside the repository. |

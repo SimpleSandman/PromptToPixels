@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 
 using PromptToPixels.Data.Jobs;
-using PromptToPixels.Data.Tests.Schema;
+using PromptToPixels.Data.TestSupport;
 using PromptToPixels.Domain.Jobs;
 using PromptToPixels.TestSupport.Jobs;
 

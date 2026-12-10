@@ -1,6 +1,6 @@
 using PromptToPixels.Data.Scaffolding;
 using PromptToPixels.Data.Scratch;
-using PromptToPixels.Data.Tests.Scratch;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 
@@ -13,7 +13,7 @@ namespace PromptToPixels.Data.Tests.Scaffolding;
 /// A class that needs the files of a fresh scaffold names this type in <c>IClassFixture</c>, so the scaffold runs once
 /// for that class instead of once per test. The scratch database it scaffolds from is dropped before the first test runs,
 /// so only the files are kept. When no connection string is set or the server cannot be reached,
-/// <see cref="InitializeAsync"/> throws with the message of <see cref="TestDatabase"/>, and every test of the class fails
+/// <see cref="InitializeAsync"/> throws with the message of <see cref="TestDatabaseFactory"/>, and every test of the class fails
 /// with it.
 /// </remarks>
 public sealed class ScaffoldedModelFixture : IAsyncLifetime
@@ -27,7 +27,7 @@ public sealed class ScaffoldedModelFixture : IAsyncLifetime
     /// <returns>A task that completes when the files are stored and the database is dropped.</returns>
     public async ValueTask InitializeAsync()
     {
-        await using ScratchDatabase database = await TestDatabase.CreateWithSchemaAsync(
+        await using ScratchDatabase database = await TestDatabaseFactory.CreateWithSchemaAsync(
             TestDatabaseSettings.Read(),
             TestContext.Current.CancellationToken);
         Files = ModelScaffolder.ScaffoldDatabase(database.ConnectionString);

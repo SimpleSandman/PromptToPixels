@@ -3,13 +3,14 @@ using System.Globalization;
 using Npgsql;
 
 using PromptToPixels.Data.Scratch;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 
 namespace PromptToPixels.Data.Tests.Scratch;
 
 /// <summary>
-/// Tests ScratchDatabase and TestDatabase against the local Postgres: the fixture's own database, the connection string
+/// Tests ScratchDatabase and TestDatabaseFactory against the local Postgres: the fixture's own database, the connection string
 /// it hands out, the server version, creating and dropping databases, and the message for a wrong password.
 /// </summary>
 /// <remarks>
@@ -140,7 +141,7 @@ public class ScratchDatabaseTests(ScratchDatabaseFixture fixture) : IClassFixtur
     // exception's full text. If the call does not throw, the database it made is dropped at once and the type check
     // fails on null.
     [Fact]
-    public async Task TestDatabaseCreateAsync_WrongPassword_ThrowsCannotConnectWithoutPasswords()
+    public async Task TestDatabaseFactoryCreateAsync_WrongPassword_ThrowsCannotConnectWithoutPasswords()
     {
         TestDatabaseSettings settings = TestDatabaseSettings.Read();
         string realPassword = new NpgsqlConnectionStringBuilder(settings.ConnectionString).Password ?? "";
@@ -150,7 +151,7 @@ public class ScratchDatabaseTests(ScratchDatabaseFixture fixture) : IClassFixtur
 
         Exception? recorded = await Record.ExceptionAsync(async () =>
         {
-            ScratchDatabase unexpected = await TestDatabase.CreateAsync(wrongSettings, TestContext.Current.CancellationToken);
+            ScratchDatabase unexpected = await TestDatabaseFactory.CreateAsync(wrongSettings, TestContext.Current.CancellationToken);
             await unexpected.DisposeAsync();
         });
 

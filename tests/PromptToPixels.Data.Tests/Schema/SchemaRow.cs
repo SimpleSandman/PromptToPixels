@@ -2,6 +2,8 @@ using Npgsql;
 
 using NpgsqlTypes;
 
+using PromptToPixels.Data.TestSupport;
+
 using Xunit;
 
 namespace PromptToPixels.Data.Tests.Schema;

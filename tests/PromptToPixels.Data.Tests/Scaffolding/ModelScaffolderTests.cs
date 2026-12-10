@@ -3,8 +3,7 @@ using System.Text.RegularExpressions;
 using Npgsql;
 
 using PromptToPixels.Data.Scaffolding;
-using PromptToPixels.Data.Tests.Schema;
-using PromptToPixels.Data.Tests.Scratch;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 

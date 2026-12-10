@@ -1,4 +1,5 @@
 using PromptToPixels.Data.Scratch;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 
@@ -24,7 +25,7 @@ public sealed class SchemaDatabaseFixture : IAsyncLifetime
     /// <returns>A task that completes when the database exists and the scripts are applied.</returns>
     public async ValueTask InitializeAsync()
     {
-        Database = await TestDatabase.CreateWithSchemaAsync(
+        Database = await TestDatabaseFactory.CreateWithSchemaAsync(
             TestDatabaseSettings.Read(),
             TestContext.Current.CancellationToken);
     }

@@ -1,5 +1,5 @@
 using PromptToPixels.Data.Jobs;
-using PromptToPixels.Data.Tests.Schema;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 

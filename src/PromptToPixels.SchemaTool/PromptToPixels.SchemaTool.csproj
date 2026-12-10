@@ -6,7 +6,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <!-- Names the user's secrets file, which holds the connection string for the local Postgres. It is the same id as
-         in the Data.Tests project file, so the secret is set once. The id itself is not a secret. -->
+         in the PromptToPixels.Data.TestSupport project file, so the secret is set once. The id itself is not a secret. -->
     <UserSecretsId>prompttopixels-dev</UserSecretsId>
   </PropertyGroup>
 

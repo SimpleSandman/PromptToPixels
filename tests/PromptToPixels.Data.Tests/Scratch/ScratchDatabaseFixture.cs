@@ -1,4 +1,5 @@
 using PromptToPixels.Data.Scratch;
+using PromptToPixels.Data.TestSupport;
 
 using Xunit;
 
@@ -22,7 +23,7 @@ public sealed class ScratchDatabaseFixture : IAsyncLifetime
     /// <returns>A task that completes when the database exists.</returns>
     public async ValueTask InitializeAsync()
     {
-        Database = await TestDatabase.CreateAsync(TestDatabaseSettings.Read(), TestContext.Current.CancellationToken);
+        Database = await TestDatabaseFactory.CreateAsync(TestDatabaseSettings.Read(), TestContext.Current.CancellationToken);
     }
 
     /// <summary>Drops the scratch database, when one was created.</summary>

@@ -1,9 +1,8 @@
 using Npgsql;
 
 using PromptToPixels.Data.Scratch;
-using PromptToPixels.Data.Tests.Schema;
 
-namespace PromptToPixels.Data.Tests.Scratch;
+namespace PromptToPixels.Data.TestSupport;
 
 /// <summary>
 /// Creates a scratch database for a test, and turns a failure to reach the server into a message that names the fix.
@@ -12,7 +11,7 @@ namespace PromptToPixels.Data.Tests.Scratch;
 /// The message names where the connection string came from and the two likely causes, and never the connection string
 /// itself. The original exception is kept as the inner exception.
 /// </remarks>
-public static class TestDatabase
+public static class TestDatabaseFactory
 {
     /// <summary>Creates a scratch database on the server the settings name.</summary>
     /// <param name="settings">The connection string for the server, and where it came from.</param>

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
 
-namespace PromptToPixels.Data.Tests.Scratch;
+namespace PromptToPixels.Data.TestSupport;
 
 /// <summary>
 /// The connection string for the test database, and where it came from.

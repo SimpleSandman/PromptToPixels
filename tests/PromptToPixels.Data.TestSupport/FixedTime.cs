@@ -1,4 +1,4 @@
-namespace PromptToPixels.Data.Tests.Schema;
+namespace PromptToPixels.Data.TestSupport;
 
 /// <summary>The one fixed time of the schema tests and of the fixtures that apply the schema.</summary>
 /// <remarks>
