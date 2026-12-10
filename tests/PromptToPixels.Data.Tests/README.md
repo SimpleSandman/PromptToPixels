@@ -66,10 +66,10 @@ The `Benchmark` category is for tests that load and unload models on the real GP
 has none, so the filter leaves its count unchanged. The filter syntax and the Benchmark guard are
 described in the [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-07 on Windows, with the local Postgres running: 697 tests, all passed, none
+Observed on 2026-12-10 on Windows, with the local Postgres running: 708 tests, all passed, none
 skipped.
 
-The tests create and drop 63 scratch databases in one run, 24 for the class fixtures and 39 in
+The tests create and drop 64 scratch databases in one run, 25 for the class fixtures and 39 in
 single tests, so this project is slower than the others. That number is counted from the code, not
 measured. Every test that expects PostgreSQL to refuse a statement leaves one error line in the
 log of the Postgres container. That is expected.
@@ -119,7 +119,7 @@ Neither message shows the connection string.
 | [SchemaToolScaffoldCommandTests](Scaffolding/SchemaToolScaffoldCommandTests.cs) | The `scaffold` command, in temporary roots | Two runs write the four files, equal to a fresh scaffold, with the same bytes the second time, and no path, backslash, or scratch name in the output. An old file is reported and kept, with exit code 1. No connection string, no root, and no Data project file each give their line alone and exit code 2, checked in that order. A server that cannot be reached and a wrong password with `28P01` give exit code 1 and write nothing, and neither password appears. |
 | [TempRepositoryTests](Scaffolding/TempRepositoryTests.cs) | `TempRepository`, a test helper | A search from its start folder stops at its own root. Without the Data project file, only the solution file is there. `Dispose` removes the root. |
 | [ScaffoldLeftoverTests](Scaffolding/ScaffoldLeftoverTests.cs) | That `ScaffoldAsync` drops its scratch database | The scratch databases on the server are the same before and after one scaffold. |
-| [PackageReferenceCheckTests](Scaffolding/PackageReferenceCheckTests.cs) | `PackageReferenceCheck`, a test helper, and three project files | Eight literal project texts for the private form and two for a plain reference. Data references the design package privately, and SchemaTool and Data.Tests reference it plainly. |
+| [PackageReferenceCheckTests](Scaffolding/PackageReferenceCheckTests.cs) | `PackageReferenceCheck`, a test helper, and four project files | Eight literal project texts for the private form and two for a plain reference. Data references the design package privately, and SchemaTool and Data.Tests reference it plainly. The Api project file holds no `PackageReference` at all, so no design package either. |
 | [GeneratedModelComparisonTests](Persistence/GeneratedModelComparisonTests.cs) | `GeneratedModelComparison`, a test helper | Equal and empty lists. Missing, extra, and changed files, with the first different line, also when one text has a line more. Five line ending forms and a leading byte order mark on either side are no difference. A byte order mark inside a line, a trailing space, and a missing final line ending are. Three differences sorted by name, names in other case, null lists, and `Normalize` itself. |
 | [GeneratedModelFolderTests](Persistence/GeneratedModelFolderTests.cs) | `GeneratedModelFolder.Read`, a test helper | A missing folder reads as empty. Files sorted by name with their texts, and a subfolder left out. A file with a byte order mark compares equal. |
 | [GeneratedModelDriftTests](Persistence/GeneratedModelDriftTests.cs) | The files in `src/PromptToPixels.Data/Persistence/Generated` | They equal a fresh scaffold. A failure names the command to run and lists the differences. |
@@ -136,6 +136,7 @@ Neither message shows the connection string.
 | [StoredTimeConversionTests](Jobs/StoredTimeConversionTests.cs) | `StoredTime`, with no server | Kind Utc, and the same instant for a time at +02:00. Ticks that end in 1, 5, or 9 are cut, never rounded, and whole microseconds are kept. Local and Unspecified are refused. The smallest and the largest value convert both ways, and whole microseconds survive both directions. |
 | [JobMappingTests](Jobs/JobMappingTests.cs) | `JobMapping`, on plain objects | A new job's rows against literals, with `Xmin` at 0 and the payloads null. Entry rows for a job entry and a stage entry, with no navigation set, the eight entries of a whole run in order, and an unknown kind refused. A snapshot from stage rows in reverse order, with the token from `Xmin`. Four unreadable rows refused. `Apply` sets the changeable values, keeps the fixed columns and the payloads, and refuses rows without one stage. |
 | [StoredJobExceptionTests](Jobs/StoredJobExceptionTests.cs) | `StoredJobException` | The job id and the inner exception come back. The type is sealed and derives directly from `Exception`. |
+| [JobStoreRegistrationTests](Jobs/JobStoreRegistrationTests.cs) | `AddJobStore`, through a real service provider, on a scratch database | The repository resolves to `JobRepository`, the same instance twice. The context factory resolves. Its contexts' execution strategy does not retry. With no clock registered the clock is `TimeProvider.System`, and a fake clock registered first is kept. A null service collection names `services`, and a null, empty, or blank connection string names `connectionString`. A job added and read through the resolved repository gives an equal capture. |
 | [TestContextFactoryTests](Jobs/TestContextFactoryTests.cs) | `TestContextFactory`, a test helper | Each of the two methods returns a new context on each call and counts it. |
 | [JobRepositoryGuardTests](Jobs/JobRepositoryGuardTests.cs) | The argument checks of `JobRepository`, with no server | A null factory, clock, or job, each naming its parameter. A job with a token given to `AddAsync`, and one without a token given to `SaveAsync`, are refused before any context is made, and the job is unchanged. |
 | [JobRepositoryAddTests](Jobs/JobRepositoryAddTests.cs) | `AddAsync` | The job row and three pending stage rows, by SQL. The token equals `xmin`, and the entries are emptied. `updated_at` is the clock's time, cut. The eight entries of a whole run are stored in the order the job recorded them, compared by position: the order probe. The payload columns stay NULL. A load gives the same capture. |
@@ -278,7 +279,7 @@ command tests write only into temporary roots under the test output folder. The 
 build their jobs in code with [PersistenceRows](Persistence/PersistenceRows.cs), from the same
 values as the schema test rows, so no fixture file holds them. The repository tests build their
 jobs with `JobTestData` and [RepositoryStates](Jobs/RepositoryStates.cs), through the job's own
-methods. The number of scratch databases a run creates, 63, is given under How to run. The project texts of
+methods. The number of scratch databases a run creates, 64, is given under How to run. The project texts of
 the package reference tests are literals in the test code.
 
 ## Toolchain

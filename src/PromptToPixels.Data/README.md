@@ -5,9 +5,10 @@ runner that applies them and records each one in a journal, the EF Core model ge
 tables and the code that generates it, the logic of the console tool's two commands, the code
 that creates and drops scratch databases on a PostgreSQL server, and the job repository that
 stores and loads a [Domain](../PromptToPixels.Domain/README.md) job through that model. Its callers
-are [PromptToPixels.SchemaTool](../PromptToPixels.SchemaTool/README.md) and
-[PromptToPixels.Data.Tests](../../tests/PromptToPixels.Data.Tests/README.md). Nothing calls the
-repository yet except its tests.
+are [PromptToPixels.SchemaTool](../PromptToPixels.SchemaTool/README.md),
+[PromptToPixels.Api](../PromptToPixels.Api/README.md), which registers the job store with
+`AddJobStore` and stores and loads jobs through the repository, and
+[PromptToPixels.Data.Tests](../../tests/PromptToPixels.Data.Tests/README.md).
 
 ## Status
 
@@ -33,11 +34,15 @@ repository yet except its tests.
   `xmin` as the token, and each writing call in one transaction.
 - `JobMapping`, four text classes, and `StoredTime` map between the Domain job, its enums, and
   its times and the stored rows. The project references PromptToPixels.Domain for them.
+- `AddJobStore`, in `DataServiceCollectionExtensions`, registers the job store with a service
+  collection: the context factory on one connection string, the system clock when no clock is
+  registered yet, and `JobRepository` as the singleton `IJobRepository`.
 
 ## What is in here
 
 | Folder | Responsibility | Key types |
 |---|---|---|
+| (project root) | Registering the job store with a service collection | [DataServiceCollectionExtensions](DataServiceCollectionExtensions.cs) |
 | `Schema/Scripts/` | The numbered schema scripts, embedded in the assembly | [0001-create-schema-journal.sql](Schema/Scripts/0001-create-schema-journal.sql), [0002-create-job-tables.sql](Schema/Scripts/0002-create-job-tables.sql) |
 | `Schema/` | The rules for a list of scripts, the hash, the runner, and the logic of the console's two commands | [SchemaScriptRunner](Schema/SchemaScriptRunner.cs), [SchemaScriptList](Schema/SchemaScriptList.cs), [SchemaScriptName](Schema/SchemaScriptName.cs), [SchemaScriptHash](Schema/SchemaScriptHash.cs), [SchemaScriptException](Schema/SchemaScriptException.cs), [EmbeddedSchemaScripts](Schema/EmbeddedSchemaScripts.cs), [SchemaToolCommand](Schema/SchemaToolCommand.cs) |
 | `Scratch/` | Naming, creating, and dropping scratch databases | [ScratchDatabase](Scratch/ScratchDatabase.cs), [ScratchDatabaseName](Scratch/ScratchDatabaseName.cs) |
@@ -265,6 +270,21 @@ a `DateTime` of kind Utc with the digits below a microsecond cut, and a stored t
 zero. It refuses a stored time of another kind. No mapping assigns the six payload columns of a
 stage row.
 
+### Registering the job store
+
+`AddJobStore` is the one place that says how an application gets an `IJobRepository`. A host
+calls it once with the connection string it read from its own configuration, so this project
+reads no configuration. It refuses a null service collection and a null, empty, or blank
+connection string, and no message holds the value. It registers three things:
+
+- The context factory, with `AddDbContextFactory` and `UseNpgsql` on the connection string and no
+  other option. `AddDbContextFactory` registers the factory as a singleton by default. No retrying
+  execution strategy is turned on, because the repository begins its transactions by hand (see
+  Known limits).
+- `TimeProvider.System`, only when no `TimeProvider` is registered yet, so a host or a test that
+  registered its own clock first keeps it.
+- `JobRepository` as the singleton `IJobRepository`.
+
 ## Design decisions
 
 | Decision | Reason | Tradeoff |
@@ -305,6 +325,10 @@ stage row.
 | The key columns of an entry row are set as values, and no navigation is assigned | The row is complete before a context tracks it, and building an entry needs no loaded stage row. | A key that names a missing job or stage is found only by the database, when the row is inserted. |
 | A job row that is gone is reported as a conflict | For the caller, a removed job and a changed job mean the same: its copy is out of date, and it has to load again. | The exception type does not tell the two apart. Only the missing inner exception shows that the row was gone at the load. |
 | The mapping types are public | The tests call them directly, with no database. | They are part of the project's public surface, though only the tests use them. |
+| The registration takes the connection string as an argument | The host decides where the value comes from, and this project reads no configuration. | Every host has to read the value itself before it calls `AddJobStore`. |
+| The repository is a singleton | It keeps no state between calls, because each call makes and disposes a context of its own, so one instance serves the whole application. | A later change that keeps state in the repository would have to revisit the lifetime. |
+| The system clock is added only when no clock is registered | A host or a test can supply its own clock by registering it first. | The order matters: this method looks only at the clocks registered before it runs. |
+| The context factory gets `UseNpgsql` and no other option | The repository begins its transactions by hand, which does not go together with a retrying execution strategy. | A failed connection is not retried. The caller sees the error. |
 
 ## Known limits
 
@@ -353,7 +377,8 @@ stage row.
 - Every database error other than a conflict passes through the repository unchanged.
 - The repository begins its transactions by hand. EF Core's documentation notes that this does not
   go together with a retrying execution strategy that is invoked implicitly, so a context factory
-  for the repository must not turn one on.
+  for the repository must not turn one on. `AddJobStore` turns none on, and a test shows that the
+  execution strategy of its contexts does not retry.
 - A commit whose result never arrives, such as when the connection breaks during the commit,
   leaves the job without its new token, also when the commit took effect. The job's next save then
   meets a conflict, and the caller has to load the job again.
@@ -370,7 +395,8 @@ stage row.
     services. It brings in `Npgsql` 10.0.4, whose connection, command, transaction, data reader,
     and connection string builder types the runner and the scratch database code use, and whose
     exception types the commands catch. `Microsoft.Extensions.DependencyInjection` 10.0.15, whose
-    service collection the scaffolding code builds, also comes in through it.
+    service collection the scaffolding code builds and `AddJobStore` adds to, also comes in
+    through it.
   - `Microsoft.EntityFrameworkCore.Design` 10.0.15, EF Core's design-time services, used only by
     `Scaffolding/` and referenced with `PrivateAssets="all"`. As `dotnet package list` resolves
     them, it brings in `Humanizer.Core` 2.14.1, `Microsoft.Build.Framework` 18.0.2,
@@ -405,5 +431,3 @@ Nothing in this list exists today.
 
 - A database role with fewer rights for the application. The one user that `compose.yaml` creates
   is a superuser.
-- Any registration with dependency injection. No code registers the repository or a context
-  factory, and no code calls the repository except its tests.
