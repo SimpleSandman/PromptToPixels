@@ -30,4 +30,25 @@ public enum JobScenario
 
     /// <summary>As <see cref="GenerateSucceeded"/>, then Caption started at <c>At(5)</c>.</summary>
     CaptionRunning,
+
+    /// <summary>As <see cref="CaptionRunning"/>, then Caption succeeded at <c>At(6)</c>, so the job succeeded.</summary>
+    Succeeded,
+
+    /// <summary>
+    /// As <see cref="GenerateRunning"/>, then Generate failed at <c>At(4)</c>, started again at <c>At(5)</c>, and failed
+    /// at <c>At(6)</c> with no attempts left, so the job failed.
+    /// </summary>
+    GenerateFailed,
+
+    /// <summary>Refine started at <c>At(1)</c> and was flagged for the content rating at <c>At(2)</c>.</summary>
+    RefineFlaggedContentRating,
+
+    /// <summary>Refine started at <c>At(1)</c> and was flagged as presenting a real person at <c>At(2)</c>.</summary>
+    RefineFlaggedRealPerson,
+
+    /// <summary>
+    /// Refine started at <c>At(1)</c>, failed at <c>At(2)</c> with an attempt left, and was skipped at <c>At(5)</c>. It
+    /// keeps the start time of the failed attempt.
+    /// </summary>
+    RefineFailedThenSkipped,
 }

@@ -94,6 +94,35 @@ public static class JobTestData
                 job.SucceedStage(StageType.Generate, At(4));
                 job.StartStage(StageType.Caption, At(5));
                 break;
+            case JobScenario.Succeeded:
+                job.StartStage(StageType.Refine, At(1));
+                job.SucceedStage(StageType.Refine, At(2));
+                job.StartStage(StageType.Generate, At(3));
+                job.SucceedStage(StageType.Generate, At(4));
+                job.StartStage(StageType.Caption, At(5));
+                job.SucceedStage(StageType.Caption, At(6));
+                break;
+            case JobScenario.GenerateFailed:
+                job.StartStage(StageType.Refine, At(1));
+                job.SucceedStage(StageType.Refine, At(2));
+                job.StartStage(StageType.Generate, At(3));
+                job.FailStage(StageType.Generate, Error, At(4));
+                job.StartStage(StageType.Generate, At(5));
+                job.FailStage(StageType.Generate, Error, At(6));
+                break;
+            case JobScenario.RefineFlaggedContentRating:
+                job.StartStage(StageType.Refine, At(1));
+                job.FlagStage(StageType.Refine, OutOfScopeReason.ContentRating, At(2));
+                break;
+            case JobScenario.RefineFlaggedRealPerson:
+                job.StartStage(StageType.Refine, At(1));
+                job.FlagStage(StageType.Refine, OutOfScopeReason.RealPerson, At(2));
+                break;
+            case JobScenario.RefineFailedThenSkipped:
+                job.StartStage(StageType.Refine, At(1));
+                job.FailStage(StageType.Refine, Error, At(2));
+                job.SkipStage(StageType.Refine, At(5));
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario.");
         }

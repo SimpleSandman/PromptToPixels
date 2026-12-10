@@ -3,14 +3,17 @@
 A helper library for tests. It holds the job test helpers that a test project can share: fixed
 values and builders for the Domain job, named starting states, and a capture of every public value
 of a job that compares by content. It holds no test of its own. Its users are
-[PromptToPixels.Domain.Tests](../PromptToPixels.Domain.Tests/README.md) and
-[PromptToPixels.Data.Tests](../PromptToPixels.Data.Tests/README.md).
+[PromptToPixels.Domain.Tests](../PromptToPixels.Domain.Tests/README.md),
+[PromptToPixels.Data.Tests](../PromptToPixels.Data.Tests/README.md), and
+[PromptToPixels.Api.Tests](../PromptToPixels.Api.Tests/README.md).
 
 ## Status
 
 - `JobTestData` gives one ordinary request, fixed times, jobs in named states built through the
   job's own methods, stored snapshots for `Job.Restore`, and the entries a call added.
-- `JobScenario` names the seven starting states that `JobTestData.Arrange` builds.
+- `JobScenario` names the twelve starting states that `JobTestData.Arrange` builds, among them a
+  succeeded job, a job whose Generate stage failed twice, two jobs flagged out of scope, and a
+  Refine stage that failed once and was then skipped.
 - `JobCapture` records every public value of a job as one value that compares by content.
 
 ## What is in here
@@ -39,7 +42,9 @@ record equality the compiler makes covers every value.
 in PromptToPixels.Domain.Tests shows that the capture tells two jobs apart. `JobTestData` and
 `JobScenario` have no test of their own. Every job test in PromptToPixels.Domain.Tests uses them,
 and the repository tests in PromptToPixels.Data.Tests build their jobs with them and compare a
-stored job with a loaded one through `JobCapture`.
+stored job with a loaded one through `JobCapture`. In PromptToPixels.Api.Tests, `JobResponseMapperTests`
+maps every scenario and checks its body, and the HTTP tests store scenario jobs through the API
+host's repository.
 
 ## Design decisions
 
