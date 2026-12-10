@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
+
+  <!-- A test project for a web app names the Web SDK. It has no UserSecretsId: the connection string of the test
+       database server is read by PromptToPixels.Data.TestSupport, which carries the id. -->
+
+  <PropertyGroup>
+    <!-- xunit.v3 on Microsoft Testing Platform builds the test project as its own executable. -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The API under test: its entry point, which WebApplicationFactory starts, and its types. -->
+    <ProjectReference Include="..\..\src\PromptToPixels.Api\PromptToPixels.Api.csproj" />
+    <!-- The context factory and the generated context, through which the tests read the host's database name and count
+         job rows, StoredJobException, and the stored text classes the wire texts are compared with. -->
+    <ProjectReference Include="..\..\src\PromptToPixels.Data\PromptToPixels.Data.csproj" />
+    <!-- The Domain job, its enums, the repository port, and the request rules. -->
+    <ProjectReference Include="..\..\src\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+    <!-- The shared job test helpers: JobTestData and JobScenario. -->
+    <ProjectReference Include="..\PromptToPixels.TestSupport\PromptToPixels.TestSupport.csproj" />
+    <!-- The database test helpers: TestDatabaseSettings and TestDatabaseFactory, for one scratch database per class. -->
+    <ProjectReference Include="..\PromptToPixels.Data.TestSupport\PromptToPixels.Data.TestSupport.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WebApplicationFactory, which starts the API inside the test process. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- FakeTimeProvider, the clock the fixed-clock tests swap in. -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- Runs the tests, on Microsoft Testing Platform. -->
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+</Project>

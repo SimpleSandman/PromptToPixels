@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
+
+  <!-- The Web SDK builds the HTTP API. This project references no package. It builds on the Web SDK and on the two
+       project references below. -->
+
+  <PropertyGroup>
+    <!-- Names the user's secrets file, which holds the connection string for the local Postgres. It is the same id as in
+         the PromptToPixels.Data.TestSupport and PromptToPixels.SchemaTool project files, so the secret is set once. The
+         id itself is not a secret. -->
+    <UserSecretsId>prompttopixels-dev</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- AddJobStore, which registers the context factory and the job repository, and the text classes the tests compare
+         the wire texts with. -->
+    <ProjectReference Include="..\PromptToPixels.Data\PromptToPixels.Data.csproj" />
+    <!-- The Domain job, the repository port IJobRepository, and the request validator. -->
+    <ProjectReference Include="..\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

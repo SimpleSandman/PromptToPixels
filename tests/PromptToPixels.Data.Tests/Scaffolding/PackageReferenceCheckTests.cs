@@ -1,3 +1,5 @@
+using System.Xml.Linq;
+
 using PromptToPixels.Data.Scaffolding;
 
 using Xunit;
@@ -6,7 +8,8 @@ namespace PromptToPixels.Data.Tests.Scaffolding;
 
 /// <summary>
 /// Tests PackageReferenceCheck on literal project XML, and uses it to check the three project files that reference EF
-/// Core's design package: Data privately, SchemaTool and Data.Tests plainly.
+/// Core's design package: Data privately, SchemaTool and Data.Tests plainly. Also checks that the Api project file
+/// references no package at all.
 /// </summary>
 /// <remarks>
 /// Interview angle: pinning a build decision with a test. Data's reference to the design package is private, so the
@@ -97,6 +100,25 @@ public class PackageReferenceCheckTests
         Assert.True(
             PackageReferenceCheck.HasReference(projectXml, DesignPackage),
             projectFile + " does not reference " + DesignPackage + ".");
+    }
+
+    // Proves the Api project file, read in place, holds no PackageReference element at all, so it references no design
+    // package either: Data's private reference does not flow to it, and it brings none of its own.
+    [Fact]
+    public void ApiProjectFile_PackageReferences_AreNone()
+    {
+        string projectXml = File.ReadAllText(
+            Path.Combine(RepositoryRoot(), "src/PromptToPixels.Api/PromptToPixels.Api.csproj"));
+
+        bool anyPackageReference = XDocument
+            .Parse(projectXml)
+            .Descendants()
+            .Any(element => string.Equals(element.Name.LocalName, "PackageReference", StringComparison.Ordinal));
+
+        Assert.False(anyPackageReference, "The Api project file holds a PackageReference.");
+        Assert.False(
+            PackageReferenceCheck.HasReference(projectXml, DesignPackage),
+            "The Api project file references " + DesignPackage + ".");
     }
 
     // The real repository root, found from the test output folder. Fails with a fixed sentence when it is not found.

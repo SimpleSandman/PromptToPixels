@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/PromptToPixels.Api/PromptToPixels.Api.csproj" />
     <Project Path="src/PromptToPixels.Data/PromptToPixels.Data.csproj" />
     <Project Path="src/PromptToPixels.Domain/PromptToPixels.Domain.csproj" />
     <Project Path="src/PromptToPixels.Harness/PromptToPixels.Harness.csproj" />
@@ -7,6 +8,7 @@
     <Project Path="src/PromptToPixels.SchemaTool/PromptToPixels.SchemaTool.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/PromptToPixels.Api.Tests/PromptToPixels.Api.Tests.csproj" />
     <Project Path="tests/PromptToPixels.Data.Tests/PromptToPixels.Data.Tests.csproj" />
     <Project Path="tests/PromptToPixels.Data.TestSupport/PromptToPixels.Data.TestSupport.csproj" />
     <Project Path="tests/PromptToPixels.Domain.Tests/PromptToPixels.Domain.Tests.csproj" />

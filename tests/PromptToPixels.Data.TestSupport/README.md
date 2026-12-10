@@ -3,8 +3,9 @@
 A helper library for tests that need the local Postgres. It reads the connection string for the
 test database server, creates scratch databases on that server with a message that names the fix
 when the server cannot be reached, and holds the one fixed time that the schema scripts are applied
-with. It holds no test of its own. Its user is
-[PromptToPixels.Data.Tests](../PromptToPixels.Data.Tests/README.md).
+with. It holds no test of its own. Its users are
+[PromptToPixels.Data.Tests](../PromptToPixels.Data.Tests/README.md) and
+[PromptToPixels.Api.Tests](../PromptToPixels.Api.Tests/README.md).
 
 ## Status
 
@@ -48,7 +49,8 @@ schema scripts with `FixedTime.Value` as the journal time.
 `Choose`, the messages, `ToString`, and the constants. `ScratchDatabaseTests` covers the factory's
 message for a wrong password. `SchemaJournalTests` checks that the fixture's journal rows hold the
 fixed time. Every database test of that project reaches the server through these helpers, by way of
-its fixtures.
+its fixtures. In PromptToPixels.Api.Tests, `ApiFixture` creates each class's scratch database with
+`TestDatabaseFactory.CreateWithSchemaAsync` and `TestDatabaseSettings.Read`.
 
 ## Design decisions
 
