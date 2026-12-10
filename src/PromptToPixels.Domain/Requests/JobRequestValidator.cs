@@ -10,7 +10,7 @@ namespace PromptToPixels.Domain.Requests;
 /// </para>
 /// <para>
 /// The validator is separate from <see cref="Jobs.Job.Create"/>, which checks shape only. A limit can change later, and
-/// a job stored before the change must still load. Nothing calls the validator yet.
+/// a job stored before the change must still load. PromptToPixels.Api calls the validator before it creates a job.
 /// </para>
 /// <para>
 /// It reads no clock, file, or environment variable, creates no random value, keeps no state, and changes none of its

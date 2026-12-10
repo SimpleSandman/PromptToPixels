@@ -5,9 +5,10 @@ rules that move it from Queued to a final status, the status changes it records,
 stored job becomes an object again. It also holds the rules that say whether a request for a job
 is acceptable, and the port through which a job is stored. It is plain C# with no project
 reference and no package. Its callers are its tests in
-[PromptToPixels.Domain.Tests](../../tests/PromptToPixels.Domain.Tests/README.md) and
-[PromptToPixels.Data](../PromptToPixels.Data/README.md), whose job repository implements the port.
-Nothing calls that repository yet except its tests.
+[PromptToPixels.Domain.Tests](../../tests/PromptToPixels.Domain.Tests/README.md),
+[PromptToPixels.Data](../PromptToPixels.Data/README.md), whose job repository implements the port,
+and [PromptToPixels.Api](../PromptToPixels.Api/README.md), which validates requests and creates jobs.
+The API stores and loads jobs through that repository.
 
 ## Status
 
@@ -133,10 +134,10 @@ validator scans only a prompt within the limit.
 | The token is carried, never interpreted | It exists for the storage behind `IJobRepository`, which gives the job the token of each save and refuses a save whose token is out of date. | Nothing in this project checks it. |
 | `Cancelled` is a status value only | A rebuilt job can hold it, and it counts as terminal. | No method sets it yet. |
 | Validation returns a list of failures and does not throw | A caller can report every problem of a request at once. | Nothing makes a caller look at the list. |
-| A failure is a field and a rule, with no sentence and none of the client's text | The wording shown to a client belongs to the code that presents the failure, which is not built yet. | Each failure needs its sentence written there before a client sees it. |
+| A failure is a field and a rule, with no sentence and none of the client's text | The wording shown to a client belongs to the code that presents the failure, which is in PromptToPixels.Api. | Each failure needs its sentence written there before a client sees it. |
 | The validator is separate from `Job.Create` | A limit can change later, and a job stored before the change must still load. | Nothing stops a caller from creating a job without validating the request. |
 | The prompt limit is 2,000, counted as `String.Length` counts | It is a first choice, not a measured one. | `String.Length` counts `Char` values, and one Unicode character can take more than one, so such a character uses more of the limit. |
-| A prompt with the character with code zero is refused | PostgreSQL's character types cannot store that character, and the job repository stores jobs in PostgreSQL. | Nothing calls the validator yet, so a job made without it could still hold the character, and storing that job would fail. |
+| A prompt with the character with code zero is refused | PostgreSQL's character types cannot store that character, and the job repository stores jobs in PostgreSQL. | Only the API calls the validator, so a job made without it could still hold the character, and storing that job would fail. |
 | A rating tag is matched as a whole tag | Three of the four tag names are ordinary English words, so matching words would refuse a prompt such as `a sensitive portrait of a violinist`. | Only literal tags are found. A rating described in ordinary words passes. |
 | `nsfw` is also refused as a word anywhere | It has no ordinary meaning, so refusing it as a word refuses no ordinary sentence. | A run with a letter or digit directly beside it passes. |
 | `safe` is in neither list the validator passes | It is the one rating in scope, so a client may send it. | A check that needs every tag has to pass `RatingTags.All` instead. |
@@ -172,11 +173,6 @@ The tests are described in the
 
 Nothing in this list exists today.
 
-- A caller of the validator. Nothing calls `JobRequestValidator`, and `Job.Create` does not call
-  it. `Create` and `Restore` check shape only.
-- Picking a seed when a request has none, and applying `WorkflowNames.Default` when it has no
-  workflow name. The validator only says that both are acceptable.
-- The sentences shown to a client for each failure.
 - Anything that ties `WorkflowNames.TextToImage` to a workflow file.
 - The check of generated text with all four tags (`RatingTags.All`).
 - A way to cancel a job. `Cancelled` is a status value only.
