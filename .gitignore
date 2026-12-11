@@ -497,3 +497,5 @@ CLAUDE.local.md
 
 # The committed template is the one exception. It holds placeholder values only
 !.env.example
+
+/tests/PromptToPixels.Api.Tests/Properties/launchSettings.json
