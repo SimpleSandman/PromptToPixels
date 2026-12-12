@@ -2,15 +2,17 @@
 
 Unit tests for [PromptToPixels.Domain](../../src/PromptToPixels.Domain/README.md). Every test is
 deterministic and runs in process, with no clock, file, network, GPU, or other system. They use
-only the public members of the code under test: the job and the request rules. No test here is in
-the Benchmark category.
+only the public members of the code under test: the job, the request rules, and the processing
+types. No test here is in the Benchmark category. The tests of `JobProcessor` itself are in
+[PromptToPixels.Api.Tests](../PromptToPixels.Api.Tests/README.md), because they run it on the real
+job repository.
 
 ## How to run
 
 From the repository root, the everyday run of every test project:
 
 ```shell
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 Only this project:
@@ -24,7 +26,7 @@ has none, so the filter leaves its count unchanged, and the command stays the sa
 projects. The filter syntax and the Benchmark guard are described in the
 [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-07 on Windows: 312 tests, all passed, none skipped.
+Observed on 2026-12-11 on Windows: 345 tests, all passed, none skipped.
 
 ## What is covered
 
@@ -54,6 +56,9 @@ Observed on 2026-12-07 on Windows: 312 tests, all passed, none skipped.
 | [RequestValidationFailureTests](Requests/RequestValidationFailureTests.cs) | `RequestValidationFailure`, `RequestField`, `RequestRule` | The same field and rule are equal and hash alike. A different field or a different rule is not equal. The member names of both enums, in order. |
 | [RatingTagScannerTests](Requests/RatingTagScannerTests.cs) | `RatingTagScanner.Find` | Null arguments, and null, empty, or blank list entries, each naming the parameter. Whole tags cut by commas, line breaks, braces, and pipes, and five characters that do not cut. Parentheses, escaped parentheses, and weights removed in any mix and depth, and ten pieces that are not removed or are not a weight. A word found beside characters that are not letters or digits, and not inside a longer run. The order of the result, each entry once, in the lists' own spelling. Short pieces that reduce to nothing match nothing and do not throw. |
 | [JobRequestValidatorTests](Requests/JobRequestValidatorTests.cs) | `JobRequestValidator.Validate` | Valid requests with and without a seed and a name. Blank prompts, 3,000 spaces among them, are only missing. The limit on both sides, in `Char` values and before trimming. Code zero at the start, inside, at the end, and alone. Tags refused and `safe` allowed. Seeds -1, `long.MinValue`, 0, and `long.MaxValue`. Exact workflow names, and the allowed list as an input. A null allowed list throws. Every failure in one call, in order, with the tag scan skipped for a prompt that is too long. |
+| [StageRunRequestTests](Processing/StageRunRequestTests.cs) | `StageRunRequest` | Two requests with the same six values are equal and hash alike. A request that differs in any one of the six members is not equal. |
+| [StageOutcomeTests](Processing/StageOutcomeTests.cs) | `StageFailed`, `StageFlagged` | The error text is kept with its outer white space. A null error, and an empty, one-space, or tab and line-break error, each throw exactly the right exception naming `Error`, also through `with`. Each reason is kept, and -1 and 2 throw `ArgumentOutOfRangeException` naming `Reason`, also through `with`. |
+| [StageErrorTextTests](Processing/StageErrorTextTests.cs) | `StageErrorText.Clean` and its constants | Null and blank texts give the fixed text. An ordinary text and one of exactly 1,000 characters come back unchanged. 1,001 characters give the first 1,000. A pair across the cut is dropped whole, and a pair that ends at the cut is kept. Code zero becomes `?` once, several times, and in a text of nothing else. 1,000 spaces and a letter give the fixed text. The limit and the fixed text as literals. |
 
 ## Conventions
 
@@ -62,10 +67,11 @@ Observed on 2026-12-07 on Windows: 312 tests, all passed, none skipped.
   `WholeRun_`.
 - **Layout**: `Jobs/` here tests `Jobs/` in the source project, in the namespace
   `PromptToPixels.Domain.Tests.Jobs`. `Requests/` here tests `Requests/`, in the namespace
-  `PromptToPixels.Domain.Tests.Requests`. The job helpers `JobTestData`, `JobScenario`, and
+  `PromptToPixels.Domain.Tests.Requests`. `Processing/` here tests `Processing/`, in the namespace
+  `PromptToPixels.Domain.Tests.Processing`. The job helpers `JobTestData`, `JobScenario`, and
   `JobCapture` live in [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md), in
   the namespace `PromptToPixels.TestSupport.Jobs`. The request tests declare their own ordinary
-  request and do not use them.
+  request and do not use them. The processing tests take their values from `JobTestData`.
 - **Comments**: every test class has a summary and an "Interview angle" remark. Every test has a
   comment that starts with "Proves". See rule 4 in [CLAUDE.md](../../CLAUDE.md).
 - **Fixed times**: [JobTestData](../PromptToPixels.TestSupport/Jobs/JobTestData.cs) creates every job at 2026-11-26T12:00:00Z,

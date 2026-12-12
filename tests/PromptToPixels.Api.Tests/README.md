@@ -3,7 +3,11 @@
 Tests for [PromptToPixels.Api](../../src/PromptToPixels.Api/README.md). The HTTP tests start the
 API inside the test process with `WebApplicationFactory`, on the in-memory server or on Kestrel at
 the loopback address, each class on a scratch database of its own on the local Postgres. The
-mapping, text, guard, settings, seed, and assertion tests are pure and need no server.
+mapping, text, guard, settings, seed, and assertion tests, and the tests of the fake stage runner
+and the two repository doubles, are pure and need no server. The processor tests in `Processing/`
+run `JobProcessor` from [PromptToPixels.Domain](../../src/PromptToPixels.Domain/README.md) on the
+host's own repository with a scripted fake runner, and the acceptance tests among them read the
+result over HTTP.
 
 ## How to run
 
@@ -15,7 +19,7 @@ describes. The API itself never has to be running: the tests start it.
 The everyday run of every test project, from the repository root:
 
 ```shell
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 Only this project:
@@ -28,9 +32,9 @@ The `Benchmark` category is for tests that load and unload models on the real GP
 has none, so the filter leaves its count unchanged. The filter syntax and the Benchmark guard are
 described in the [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-10 on Windows, with the local Postgres running: 244 tests, all passed, none
-skipped. The run creates and drops 11 scratch databases, one for each class that starts a host,
-counted from the code.
+Observed on 2026-12-11 on Windows, with the local Postgres running: 316 tests, all passed, none
+skipped. The run creates and drops 16 scratch databases, one for each class that names a fixture
+derived from `ApiFixture`, counted from the code.
 
 ## What is covered
 
@@ -54,6 +58,13 @@ counted from the code.
 | [RequestValidationErrorsTests](Requests/RequestValidationErrorsTests.cs) | `RequestValidationErrors` | The three keys and six sentences as literals, a walk over both enums, a value outside each, and `ToErrors` for an empty list, one failure, two fields, two rules on one field in order, and null. |
 | [RandomSeedSourceTests](Seeds/RandomSeedSourceTests.cs) | `RandomSeedSource` | 1,000 seeds, each from 0 to the largest long. |
 | [ResponseAssertTests](Http/ResponseAssertTests.cs) | `ResponseAssert`, a test helper | A matching response passes. Another status code, another media type, another `status` member, and a body that holds the marker each fail with an xUnit assertion exception. |
+| [FakeStageRunnerTests](Processing/FakeStageRunnerTests.cs) | `FakeStageRunner`, a test double. No database | Each stage with no script succeeds and leaves the clock. Scripted steps in order, then success. One queue per stage. A duration advances the clock by exactly that amount. Every call kept in order, a throwing one included. The same exception object. The callback runs once with the request, before the clock moves. A token cancelled in the callback throws and the clock stays. A null outcome comes back. A null clock throws. |
+| [RepositoryDoubleTests](Processing/RepositoryDoubleTests.cs) | `StubJobRepository` and `LoadHookJobRepository`, test doubles. No database | The stub returns its job for any id, counts adds and saves, and keeps the job object of the latest call. The hook returns the inner job, runs its action once after the first load, counts loads, and passes adds and saves on. |
+| [JobProcessorRefusalTests](Processing/JobProcessorRefusalTests.cs) | `JobProcessor` refusals | An unknown id gives `NotFound`. Three stored finished jobs give `AlreadyFinished`, and three jobs with a running stage give `NothingToStart`, each with no call and the stored job unchanged, token included. On the stub, a rebuilt Cancelled job and a rebuilt Running job with every stage done give no save. Null constructor arguments. A load that throws `StoredJobException` passes through. |
+| [JobProcessorRunTests](Processing/JobProcessorRunTests.cs) | `JobProcessor` runs | A clean run with one call per stage and the job's values. Stage times from the scripted durations. Retries, skips, a failed job, both flags, and the six calls of the worst case. A stored error text unchanged and cleaned. Resumed jobs. The stored state while each stage runs. Eight stored entries in order and empty payload columns, read through the host's context factory. One load. One clock read for each call into the job. |
+| [JobProcessorRunnerFaultTests](Processing/JobProcessorRunnerFaultTests.cs) | `JobProcessor` with a runner that misbehaves | Exceptions on both Refine or both Generate attempts, with the clock read after the throw. Blank and long messages cleaned. A cancellation from the runner counts as a failure, and one the caller asked for passes through. No outcome and an unknown outcome type throw and keep the start save. A flag for Generate or Caption passes the job's refusal through. |
+| [JobProcessorRaceTests](Processing/JobProcessorRaceTests.cs) | `JobProcessor` against a second writer | A race lost at the start save gives `JobConcurrencyException` and no call. A race lost at the outcome save gives it after one call, with Refine still stored as Running. |
+| [JobProcessingAcceptanceTests](Processing/JobProcessingAcceptanceTests.cs) | `POST /jobs`, the processor, then `GET /jobs/{id}` | A clean run with the exact `durationMs` of each stage. Both flags on Refine. Refine and Caption skipped. Generate failed, without the scripted error text in the body. A GET while Generate runs. |
 
 ## Conventions
 
@@ -68,8 +79,9 @@ counted from the code.
   compares it with the scratch database's name. In Development the API also reads the user secret,
   which names the developer's own database, so this check is what keeps a test away from it.
 - **Stored states through the API's own repository**: a test that needs a job in a later state
-  builds it with `JobTestData.Arrange` and stores it with the host's `IJobRepository`. This project
-  holds no SQL text.
+  builds it with `JobTestData.Arrange`, or with the job's own methods, and stores it with the
+  host's `IJobRepository`. For a state the job's rules cannot reach, the refusal tests give the
+  processor a rebuilt job on `StubJobRepository` instead. This project holds no SQL text.
 - **Bodies as bytes**: `RequestBody` sends every body as bytes with exactly the content type a test
   asks for, so an unpaired surrogate goes as the six characters of its escape and invalid UTF-8 as
   raw bytes.
@@ -91,7 +103,18 @@ counted from the code.
   refused rating tags appear only in their own three rows. Characters outside ASCII are C# escapes,
   so every source file stays ASCII.
 - **Cancellation token**: every asynchronous call that takes a token gets
-  `TestContext.Current.CancellationToken`.
+  `TestContext.Current.CancellationToken`, except where a test cancels a token of its own. That
+  token comes from a source linked to `TestContext.Current.CancellationToken`.
+- **Processor tests**: each of the five processor classes names a `FixedClockAndSeedApiFixture` of
+  its own, so it has its own scratch database and fake clock. Each test makes a new
+  `FakeStageRunner` on the fixture's clock and a new `JobProcessor` on the host's repository and
+  that clock. Nothing is registered in the host for them. The tests of one class share the clock,
+  so a test that expects a time reads the clock at its own start and adds the scripted durations,
+  cut to whole microseconds as the store keeps them. No test sets the clock back.
+- **Code in a step's callback**: a callback that runs inside the fake runner only loads or keeps
+  values, and the test checks them after the processor returned. An assertion that failed inside
+  the callback would reach the processor as an exception from the runner, which counts as a failed
+  attempt.
 - **Culture-sensitive tests**: none. Every text compare is ordinal, and numbers are written with the
   invariant culture.
 
@@ -114,6 +137,17 @@ No fixture files.
   `FakeTimeProvider` and a [FixedSeedSource](Seeds/FixedSeedSource.cs) that counts its calls.
 - [RequestBody](Http/RequestBody.cs) and [ResponseAssert](Http/ResponseAssert.cs) build bodies and
   check problem details responses.
+- [FakeStageRunner](Processing/FakeStageRunner.cs) answers from a script of
+  [FakeStep](Processing/FakeStep.cs) values, one queue per stage, and records every request. A
+  step sets the outcome (success by default, any other outcome, or null), a duration that advances
+  the fake clock, an exception to throw, and a callback that runs during the call. It is not safe
+  for use from two threads.
+- [StubJobRepository](Processing/StubJobRepository.cs) hands out one job for any id, stores
+  nothing, and counts adds and saves. [LoadHookJobRepository](Processing/LoadHookJobRepository.cs)
+  wraps another repository, counts loads, and runs a test's action once, right after the first
+  load, which is how the race tests put a second writer between a load and a save.
+- The five processor classes reuse `FixedClockAndSeedApiFixture` and need the database. The two
+  classes that test the doubles need neither a database nor a host.
 
 Observed in this session's runs:
 
@@ -140,7 +174,8 @@ Observed in this session's runs:
 - Five project references: `PromptToPixels.Api`, `PromptToPixels.Data`, `PromptToPixels.Domain`,
   [PromptToPixels.TestSupport](../PromptToPixels.TestSupport/README.md), and
   PromptToPixels.Data.TestSupport.
-- No mocking package: `ThrowingJobRepository` and `FixedSeedSource` are written by hand.
+- No mocking package: `ThrowingJobRepository`, `FixedSeedSource`, `FakeStageRunner`,
+  `StubJobRepository`, and `LoadHookJobRepository` are written by hand.
 - Targets `net10.0` with nullable reference types and implicit usings on.
 
 ## Not covered yet
@@ -154,3 +189,13 @@ These gaps exist today. Nothing in this list is tested.
 - Kestrel's other request limits, which the API leaves at their defaults.
 - A request that is aborted while the job is being stored.
 - The log lines the exception handler writes for a 500.
+- A stage runner that throws before it returns a task.
+- An error text that already holds half of a surrogate pair.
+- Two real processors at once. The two race tests imitate the second writer.
+- A save that fails for a reason other than a lost race.
+- The processor's answer for a status outside the three finished ones, other than Running, which
+  the refusal tests cover.
+- The token reaching the repository calls, and a cancellation that comes from the repository.
+- One load and one clock read for each call into the job on the retry paths. The tests show them
+  on a clean run, and the test of a runner that throws on Generate shows the read after a throw.
+- `NothingToStart` for a Queued job with no stage to start.

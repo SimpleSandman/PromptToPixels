@@ -3,12 +3,15 @@
 The domain model of a generation job: one `Job` with three stages (Refine, Generate, Caption), the
 rules that move it from Queued to a final status, the status changes it records, and the way a
 stored job becomes an object again. It also holds the rules that say whether a request for a job
-is acceptable, and the port through which a job is stored. It is plain C# with no project
-reference and no package. Its callers are its tests in
+is acceptable, the port through which a job is stored, and `JobProcessor`, which moves a stored
+job through its stages with a stage runner. It is plain C# with no project reference and no
+package. Its callers are its tests in
 [PromptToPixels.Domain.Tests](../../tests/PromptToPixels.Domain.Tests/README.md),
 [PromptToPixels.Data](../PromptToPixels.Data/README.md), whose job repository implements the port,
 and [PromptToPixels.Api](../PromptToPixels.Api/README.md), which validates requests and creates jobs.
-The API stores and loads jobs through that repository.
+The API stores and loads jobs through that repository. The processor's only caller is its tests in
+[PromptToPixels.Api.Tests](../../tests/PromptToPixels.Api.Tests/README.md), which drive it with a
+scripted fake runner. Nothing else calls it.
 
 ## Status
 
@@ -33,6 +36,15 @@ The API stores and loads jobs through that repository.
   values.
 - `RatingTagScanner.Find` finds rating tags in a text, as whole tags between separators and as
   words anywhere.
+- `JobProcessor.ProcessAsync` loads a stored job once and runs its stages through an
+  `IStageRunner`, one attempt at a time, with a save after each start and each outcome. It answers
+  one of four `JobProcessingResult` values: `Finished`, `NotFound`, `AlreadyFinished`, or
+  `NothingToStart`.
+- A runner gets a `StageRunRequest` of plain values and answers `StageSucceeded`, `StageFailed`
+  with an error text, or `StageFlagged` with a reason.
+- `StageErrorText.Clean` replaces the character with code zero and cuts an error text to 1,000
+  characters before the job stores it.
+- Nothing hosts the processor, so a job created over HTTP stays queued.
 
 ## What is in here
 
@@ -40,6 +52,7 @@ The API stores and loads jobs through that repository.
 |---|---|---|
 | `Jobs/` | The job aggregate, its stages, its statuses, the changes it records, the snapshots it is rebuilt from, and the port that stores it | [Job](Jobs/Job.cs), [JobStage](Jobs/JobStage.cs), [StageAttemptLimits](Jobs/StageAttemptLimits.cs), [JobEvent](Jobs/JobEvent.cs), [JobStatusChanged](Jobs/JobStatusChanged.cs), [StageStatusChanged](Jobs/StageStatusChanged.cs), [JobSnapshot](Jobs/JobSnapshot.cs), [StageSnapshot](Jobs/StageSnapshot.cs), [ConcurrencyToken](Jobs/ConcurrencyToken.cs), [IJobRepository](Jobs/IJobRepository.cs), [JobConcurrencyException](Jobs/JobConcurrencyException.cs), and the enums [JobStatus](Jobs/JobStatus.cs), [StageStatus](Jobs/StageStatus.cs), [StageType](Jobs/StageType.cs), [OutOfScopeReason](Jobs/OutOfScopeReason.cs) |
 | `Requests/` | The rules that say whether a request for a job is acceptable, and the rating tag scan they use | [JobRequestValidator](Requests/JobRequestValidator.cs), [RatingTagScanner](Requests/RatingTagScanner.cs), [RatingTags](Requests/RatingTags.cs), [WorkflowNames](Requests/WorkflowNames.cs), [JobRequestLimits](Requests/JobRequestLimits.cs), [RequestValidationFailure](Requests/RequestValidationFailure.cs), and the enums [RequestField](Requests/RequestField.cs), [RequestRule](Requests/RequestRule.cs) |
+| `Processing/` | Moving a stored job through its stages: the processor, the runner port, its request and outcomes, and the cleaning of error texts | [JobProcessor](Processing/JobProcessor.cs), [IStageRunner](Processing/IStageRunner.cs), [StageRunRequest](Processing/StageRunRequest.cs), [StageOutcome](Processing/StageOutcome.cs), [StageSucceeded](Processing/StageSucceeded.cs), [StageFailed](Processing/StageFailed.cs), [StageFlagged](Processing/StageFlagged.cs), [StageErrorText](Processing/StageErrorText.cs), and the enum [JobProcessingResult](Processing/JobProcessingResult.cs) |
 
 ## How it works
 
@@ -114,6 +127,25 @@ tags only, and a rating described in ordinary words passes. The cost of `Find` c
 square of a piece's length, so a caller bounds the length of the text it passes, and the
 validator scans only a prompt within the limit.
 
+**Processing.** `JobProcessor.ProcessAsync` loads the job once. With no job it answers `NotFound`.
+When the job names no next stage, it answers `AlreadyFinished` for a Succeeded, Failed, or
+Cancelled job and `NothingToStart` for any other status, and it calls no runner and saves nothing.
+Otherwise, while the job names a next stage, it reads the clock, starts the stage, and saves. Only
+then does it build a `StageRunRequest` from the job's values and the stage's raised attempt count,
+and call the runner. After the runner returns or throws, it reads the clock once, reports
+`SucceedStage`, `FailStage`, or `FlagStage` to the job, and saves again. When no stage is next it
+answers `Finished`. The job decides every retry, skip, and failure.
+
+**Runner faults.** An exception from the runner is a failed attempt, with the exception's message
+as the error text. An `OperationCanceledException` passes through instead when the caller's own
+token asked for cancellation. A runner that returns null, or an outcome of a type the processor
+does not know, stops it with `InvalidOperationException` and a fixed message. Every other exception,
+from the repository or from the job (such as its refusal of a flag for Generate), passes through
+unchanged, and nothing is saved after it. Every error text goes through `StageErrorText.Clean`:
+the character with code zero becomes `?`, a text over 1,000 characters is cut, one character
+shorter when the cut would split a surrogate pair, and a result that is missing, empty, or only
+white space becomes a fixed sentence.
+
 ## Design decisions
 
 | Decision | Reason | Tradeoff |
@@ -148,6 +180,26 @@ validator scans only a prompt within the limit.
 | Workflow names are a fixed list in code, matched exactly, and passed in | The names a request may give are in one place, and the validator can be tested with any list. | Adding a workflow means changing the code. |
 | The seed range is zero to the largest `long` | It matches the seeds `Job.Create` accepts. | No upper check is written, so a narrower range later would need one. |
 | Plain string and character steps, ordinal compares, and no regular expression | Each step can be read against its rule, and no call uses a culture. | The scanner takes more lines than one pattern would. |
+| A save after each start and each outcome | A reader of the stored job sees the running stage, the start save claims the job before any work, and the raised attempt count survives a crash during the work. | Two saves for every attempt, and a crash leaves the stage stored as Running. |
+| Refusals are results, not exceptions | A job that is missing, already finished, or held by another writer is an ordinary answer that a caller can log and move past. | A caller has to look at the result to tell a refusal from a run. |
+| The runner gets a request of plain values, not the job | A runner cannot change the job, and a test can compare a whole request with one record. | A runner that needs another value of the job needs a new member in the request. |
+| Three outcomes as records | A runner's answer has one of three named shapes, and `StageFailed` and `StageFlagged` refuse a blank text or a value outside the enum as soon as they are made. | The base record is left open, so the processor has to refuse a fourth type when it runs. |
+| An exception from the runner is a failed attempt | A runner that throws could not report its failure as an outcome, and the job's retry rules then apply as for any failure. | A bug in a runner looks like a failed stage, and only its message is kept. |
+| A broken contract stops the processor | A missing or unknown outcome could have been meant as a flag, and a flag must never become a retry. | The stage stays stored as Running, and nothing here recovers it. |
+| The error text is cleaned before the job stores it | The stored error text has no length limit of its own. PostgreSQL's character types cannot store the character with code zero, and the job repository stores jobs in PostgreSQL. | A text over 1,000 characters loses its end, and the character with code zero shows as `?`. |
+| Every `await` uses `ConfigureAwait(false)` | Nothing in the processor needs to resume on a captured context, the same rule PromptToPixels.Data follows. | Each `await` is longer, and the rule is checked by reading the code. |
+| The processor compares the job's status itself | `Job` keeps its test for a final status private, and the job does not change for the processor. | The list of final statuses is written in two places. |
+
+## Known limits
+
+- A job that is stored with a stage Running stays as it is. Nothing here recovers it.
+- A cancellation, or an exception that passes through the processor, leaves the stage stored as
+  Running.
+- No stack trace of a runner's exception is kept, only its message. This project has no logging.
+- For a stored job that the job's own rules cannot produce, `JobProcessor` can answer `Finished`
+  although the job is not finished.
+- `StageErrorText.Clean` does not repair a text that already holds half of a surrogate pair. It
+  only makes sure that its own cut never splits a pair.
 
 ## Dependencies
 
@@ -162,7 +214,7 @@ From the repository root:
 
 ```shell
 dotnet build
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 The tests are described in the
@@ -176,5 +228,8 @@ Nothing in this list exists today.
 - Anything that ties `WorkflowNames.TextToImage` to a workflow file.
 - The check of generated text with all four tags (`RatingTags.All`).
 - A way to cancel a job. `Cancelled` is a status value only.
-- The code that runs the stages. Only the tests and the job repository in PromptToPixels.Data call
-  the domain model, and only tests call that repository.
+- Real stage runners for the image and LLM backends. Only the scripted fake in the tests
+  implements `IStageRunner`.
+- Anything that hosts the processor, such as a worker. Only tests call it.
+- Recovery of a job with a stage left Running.
+- The stage payloads. The processor stores no input, output, or metrics of a stage.
