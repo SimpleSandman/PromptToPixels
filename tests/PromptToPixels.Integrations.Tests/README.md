@@ -18,7 +18,7 @@ and the committed workflow graph, which the build copies next to the test binary
 From the repository root:
 
 ```shell
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 xUnit v3 on Microsoft Testing Platform does not accept the VSTest `--filter` syntax, so the trait

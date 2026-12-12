@@ -206,7 +206,7 @@ From the repository root:
 
 ```shell
 dotnet build
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 The tests are described in the

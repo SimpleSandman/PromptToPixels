@@ -53,7 +53,7 @@ environment variable wins, which is how a run on another machine supplies its ow
 The everyday run of every test project, from the repository root:
 
 ```shell
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 Only this project:

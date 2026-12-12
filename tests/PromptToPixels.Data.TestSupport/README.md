@@ -81,7 +81,7 @@ From the repository root:
 
 ```shell
 dotnet build
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 The second command runs the tests of the projects that use this library. Those tests need the

@@ -418,7 +418,7 @@ From the repository root:
 
 ```shell
 dotnet build
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 The tests, and the local Postgres that many of them need, are described in the

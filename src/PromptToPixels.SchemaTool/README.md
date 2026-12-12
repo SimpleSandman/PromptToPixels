@@ -101,7 +101,7 @@ From the repository root:
 
 ```shell
 dotnet build
-dotnet test --filter-not-trait "Category=Benchmark"
+dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
 ```
 
 This project has no test project. Every rule of the commands is tested through `SchemaToolCommand`
