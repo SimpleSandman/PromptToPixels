@@ -9,9 +9,9 @@ namespace PromptToPixels.TestSupport.Jobs;
 /// snapshots for Restore, and the entries a call added.
 /// </summary>
 /// <remarks>
-/// Every time is a fixed value, so no test reads a clock and every expected time is exact. Named states are built
-/// through the job's own methods, so a test starts from a state the rules can reach. Snapshots are the one way to start
-/// from a state they cannot reach, such as a terminal job with a running stage.
+/// Every time is a fixed value, so a test that uses only these times needs no clock, and every expected time is exact.
+/// Named states are built through the job's own methods, so a test starts from a state the rules can reach. Snapshots
+/// are the one way to start from a state they cannot reach, such as a terminal job with a running stage.
 /// </remarks>
 public static class JobTestData
 {
