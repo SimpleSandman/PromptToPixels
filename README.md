@@ -7,7 +7,7 @@ through a prompt refiner, an image generator, and a captioner that take turns on
 Most of that does not exist yet. This README says what is built today and what is not. It is a
 personal project and not employer work.
 
-## Status as of 2026-12-11
+## Status as of 2026-12-13
 
 | Area | What exists today | Where |
 |---|---|---|
@@ -105,7 +105,7 @@ that code, and the answer in a sentence or two. They are there on purpose, as st
 | `src/` | Six projects: Domain, Data, SchemaTool, Api, Integrations, and Harness |
 | `tests/` | One test project for each of them except SchemaTool, whose command is tested in the Data tests, and two helper libraries: one that the Domain, Data, and Api tests share, and one with the database helpers of the Data and Api tests |
 | `measurements/` | Recorded benchmark results. They are evidence, and no code reads them |
-| `scripts/` | Three PowerShell scripts: the Linux build check, the README check, and the hand script for the GPU benchmark |
+| `scripts/` | Four PowerShell scripts: the Linux build check, the README check, the hand script for the GPU benchmark, and a script that prints the evidence lines of a task and counts commits by `Assisted-by` trailer |
 | `CLAUDE.md`, `.claude/` | Instructions and permission rules for Claude Code |
 | `compose.yaml`, `.env.example` | The local PostgreSQL for development and for the database tests |
 
