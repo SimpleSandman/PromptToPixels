@@ -195,7 +195,7 @@ public static class SchemaToolCommand
         IReadOnlyList<GeneratedFile> files;
         try
         {
-            files = await ModelScaffolder.ScaffoldAsync(connectionString, now, cancellationToken).ConfigureAwait(false);
+            files = (await ModelScaffolder.ScaffoldAsync(connectionString, now, cancellationToken).ConfigureAwait(false)).Files;
         }
         catch (SchemaScriptException failure)
         {

@@ -11,7 +11,7 @@ namespace PromptToPixels.Data.Tests.Scaffolding;
 
 /// <summary>
 /// Tests ModelScaffolder: its constants, the files a scaffold of the schema returns, what their text holds and leaves
-/// out, that a second scaffold gives the same files, and the argument checks of both methods.
+/// out, that a second scaffold gives the same files, and the argument checks of all three methods.
 /// </summary>
 /// <remarks>
 /// Interview angle: testing generated code without trusting it or leaking it. The class scaffolds once, through its
@@ -185,10 +185,11 @@ public class ModelScaffolderTests(ScaffoldedModelFixture fixture) : IClassFixtur
     [Fact]
     public async Task ScaffoldAsync_SecondScaffold_EqualsFixtureFiles()
     {
-        IReadOnlyList<GeneratedFile> second = await ModelScaffolder.ScaffoldAsync(
+        ModelScaffoldResult result = await ModelScaffolder.ScaffoldAsync(
             TestDatabaseSettings.Read().ConnectionString,
             FixedTime.Value,
             TestContext.Current.CancellationToken);
+        IReadOnlyList<GeneratedFile> second = result.Files;
 
         Assert.Equal(Files.Select(file => file.Name), second.Select(file => file.Name));
         for (int i = 0; i < Files.Count; i++)
@@ -234,5 +235,12 @@ public class ModelScaffolderTests(ScaffoldedModelFixture fixture) : IClassFixtur
         await Assert.ThrowsAsync<ArgumentException>(
             "serverConnectionString",
             () => ModelScaffolder.ScaffoldAsync(serverConnectionString, FixedTime.Value, TestContext.Current.CancellationToken));
+    }
+
+    // Proves a null database is refused with ArgumentNullException naming it.
+    [Fact]
+    public async Task ScaffoldAndDropAsync_NullDatabase_ThrowsArgumentNullException()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("database", () => ModelScaffolder.ScaffoldAndDropAsync(null!));
     }
 }

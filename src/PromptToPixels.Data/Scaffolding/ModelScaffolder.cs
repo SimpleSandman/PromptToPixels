@@ -94,8 +94,43 @@ public static class ModelScaffolder
     }
 
     /// <summary>
-    /// Creates a scratch database with the schema, scaffolds the model from it with <see cref="ScaffoldDatabase"/>, and
-    /// drops the scratch database before it returns.
+    /// Takes over a scratch database that holds the schema: scaffolds the model from it with
+    /// <see cref="ScaffoldDatabase"/>, and drops it before it returns.
+    /// </summary>
+    /// <param name="database">
+    /// A scratch database with the schema. This method disposes it, so the caller does not use the database afterwards.
+    /// Its <see cref="ScratchDatabase.Name"/> keeps its value, so the caller can still ask the server for that name.
+    /// </param>
+    /// <returns>The generated files, as <see cref="ScaffoldDatabase"/> returns them.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="database"/> is null.</exception>
+    /// <remarks>
+    /// <para>
+    /// The database is held with <c>await using</c>, so it is dropped also when scaffolding throws. A caller that disposes
+    /// it again, such as with an <c>await using</c> of its own, does no harm: a second disposal of a scratch database does
+    /// nothing.
+    /// </para>
+    /// <para>
+    /// A caller that created the database can ask the server for its name before and after this call, and so see the
+    /// database exist and then be gone. <see cref="ScaffoldAsync"/> is the one caller in the product. There is no
+    /// cancellation token, because nothing here can be cancelled.
+    /// </para>
+    /// </remarks>
+    public static async Task<IReadOnlyList<GeneratedFile>> ScaffoldAndDropAsync(ScratchDatabase database)
+    {
+        // Checked before anything else, so a null argument scaffolds nothing and drops nothing.
+        ArgumentNullException.ThrowIfNull(database);
+
+        // The block disposes the database when it ends, also when ScaffoldDatabase throws, so the database is dropped
+        // before this method returns.
+        await using (database.ConfigureAwait(false))
+        {
+            return ScaffoldDatabase(database.ConnectionString);
+        }
+    }
+
+    /// <summary>
+    /// Creates a scratch database with the schema, hands it to <see cref="ScaffoldAndDropAsync"/>, which scaffolds the
+    /// model from it and drops it, and reports the files with the database's name.
     /// </summary>
     /// <param name="serverConnectionString">
     /// A connection string for the server that names an existing database other than a scratch database. The user it
@@ -103,16 +138,19 @@ public static class ModelScaffolder
     /// </param>
     /// <param name="appliedAt">The time recorded in the scratch database's journal for every script.</param>
     /// <param name="cancellationToken">Cancels creating the database and applying the scripts.</param>
-    /// <returns>The generated files, as <see cref="ScaffoldDatabase"/> returns them.</returns>
+    /// <returns>
+    /// The generated files, as <see cref="ScaffoldDatabase"/> returns them, and the name of the scratch database, which
+    /// is dropped by the time the task completes.
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="serverConnectionString"/> is null.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="serverConnectionString"/> is empty or only white space. Nothing is created.
     /// </exception>
     /// <remarks>
-    /// The scratch database is held with <c>await using</c>, so it is dropped also when scaffolding throws. The database
-    /// the server connection string names is only connected to, to create and drop the scratch database.
+    /// <see cref="ScaffoldAndDropAsync"/> drops the scratch database, also when scaffolding throws. The database the
+    /// server connection string names is only connected to, to create and drop the scratch database.
     /// </remarks>
-    public static async Task<IReadOnlyList<GeneratedFile>> ScaffoldAsync(
+    public static async Task<ModelScaffoldResult> ScaffoldAsync(
         string serverConnectionString,
         DateTimeOffset appliedAt,
         CancellationToken cancellationToken)
@@ -121,10 +159,11 @@ public static class ModelScaffolder
         ScratchDatabase database = await ScratchDatabase
             .CreateWithSchemaAsync(serverConnectionString, appliedAt, cancellationToken)
             .ConfigureAwait(false);
-        await using (database.ConfigureAwait(false))
-        {
-            return ScaffoldDatabase(database.ConnectionString);
-        }
+
+        // The name is kept before the handover, because ScaffoldAndDropAsync takes over the database and drops it.
+        string name = database.Name;
+        IReadOnlyList<GeneratedFile> files = await ScaffoldAndDropAsync(database).ConfigureAwait(false);
+        return new ModelScaffoldResult(files, name);
     }
 
     // Adds the provider's design-time services in the four documented moves: load the provider's assembly by name, read

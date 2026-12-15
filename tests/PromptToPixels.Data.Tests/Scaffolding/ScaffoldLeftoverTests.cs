@@ -1,3 +1,5 @@
+using NpgsqlTypes;
+
 using PromptToPixels.Data.Scaffolding;
 using PromptToPixels.Data.Scratch;
 using PromptToPixels.Data.Tests.Schema;
@@ -8,43 +10,59 @@ using Xunit;
 namespace PromptToPixels.Data.Tests.Scaffolding;
 
 /// <summary>
-/// Tests that ModelScaffolder.ScaffoldAsync leaves no scratch database behind on the server.
+/// Tests that ModelScaffolder.ScaffoldAndDropAsync and ModelScaffolder.ScaffoldAsync drop the scratch database they
+/// scaffold from, checked on the server by that database's name.
 /// </summary>
 /// <remarks>
-/// Interview angle: proving cleanup by looking at the server. The scaffold creates a database, applies the schema,
-/// scaffolds, and drops the database. This test lists the scratch databases on the server before and after one call and
-/// expects the same list. Other classes create and drop scratch databases in parallel, so this class is the one member of
-/// a collection that never runs at the same time as another test of the assembly. The check is exact only while nothing
-/// outside this test run creates scratch databases on the same server.
+/// Interview angle: proving cleanup without a race. A check that lists every scratch database before and after a call
+/// also sees the databases that other test classes create and drop at the same time, so it can fail although nothing was
+/// left behind. These tests ask the server's catalog of databases for one name only: the name of a database the test
+/// created itself, or the name the scaffold reports. So the check holds while other classes create and drop scratch
+/// databases at the same time, and the class needs no collection of its own.
 /// </remarks>
-[Collection(SerialDatabaseCollection.Name)]
 public class ScaffoldLeftoverTests
 {
-    // Proves the sorted names of the scratch databases on the server are the same before and after one scaffold, so the
-    // scaffold dropped the database it created.
+    // Proves a scratch database the test created is in the catalog by name before ScaffoldAndDropAsync and not after it.
+    // The test's own await using disposes the database again after the last assertion, and that disposal throws nothing,
+    // or the test would fail.
     [Fact]
-    public async Task ScaffoldAsync_ScratchDatabases_SameBeforeAndAfter()
+    public async Task ScaffoldAndDropAsync_OwnDatabase_IsListedBeforeAndGoneAfter()
     {
         string server = TestDatabaseSettings.Read().ConnectionString;
-        string[] before = await ScratchDatabaseNamesAsync(server);
+        await using ScratchDatabase database = await ScratchDatabase.CreateWithSchemaAsync(
+            server,
+            FixedTime.Value,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1L, await CountDatabasesNamedAsync(server, database.Name));
 
-        await ModelScaffolder.ScaffoldAsync(server, FixedTime.Value, TestContext.Current.CancellationToken);
+        await ModelScaffolder.ScaffoldAndDropAsync(database);
 
-        string[] after = await ScratchDatabaseNamesAsync(server);
-        Assert.Equal(before, after);
+        Assert.Equal(0L, await CountDatabasesNamedAsync(server, database.Name));
     }
 
-    // The names of the databases on the server that start with the scratch prefix, sorted ordinally. The prefix is
-    // matched in code with an ordinal comparison, so it is matched exactly as ScratchDatabaseName defines it.
-    private static async Task<string[]> ScratchDatabaseNamesAsync(string serverConnectionString)
+    // Proves the name ScaffoldAsync reports has the scratch shape, and that the catalog holds no database of that name
+    // after the call.
+    [Fact]
+    public async Task ScaffoldAsync_ReportedDatabase_HasScratchNameAndIsGone()
     {
-        IReadOnlyList<string[]> rows = await SchemaQuery.TextRowsAsync(
+        string server = TestDatabaseSettings.Read().ConnectionString;
+
+        ModelScaffoldResult result = await ModelScaffolder.ScaffoldAsync(
+            server,
+            FixedTime.Value,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(ScratchDatabaseName.IsValid(result.DroppedDatabaseName));
+        Assert.Equal(0L, await CountDatabasesNamedAsync(server, result.DroppedDatabaseName));
+    }
+
+    // Returns how many rows of the server's catalog of databases have the given name: 1 when the database exists, 0 when
+    // it is gone. The name is passed as a parameter, and the read and its filter by name stand on one line.
+    private static Task<long> CountDatabasesNamedAsync(string serverConnectionString, string name)
+    {
+        return SchemaQuery.ScalarAsync<long>(
             serverConnectionString,
-            "SELECT datname::text FROM pg_database");
-        return rows
-            .Select(row => row[0])
-            .Where(name => name.StartsWith(ScratchDatabaseName.Prefix, StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
+            "SELECT count(*) FROM pg_database WHERE datname = @name",
+            ("name", NpgsqlDbType.Text, name));
     }
 }
