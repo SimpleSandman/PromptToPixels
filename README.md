@@ -36,12 +36,11 @@ You need the .NET 10 SDK. `global.json` pins the SDK to the 10.0 line. From the 
 
 ```shell
 dotnet build
-dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
+dotnet test --filter-not-trait "Category=Benchmark"
 ```
 
 - The tests use xunit.v3 on Microsoft Testing Platform, so the VSTest `--filter` syntax does not
   apply.
-- `--max-parallel-test-modules 1` runs the test projects one after another.
 - The database tests in `PromptToPixels.Data.Tests` and `PromptToPixels.Api.Tests` need the local
   PostgreSQL from
   [compose.yaml](compose.yaml) and one connection string. The steps are in the

@@ -19,7 +19,7 @@ describes. The API itself never has to be running: the tests start it.
 The everyday run of every test project, from the repository root:
 
 ```shell
-dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
+dotnet test --filter-not-trait "Category=Benchmark"
 ```
 
 Only this project:

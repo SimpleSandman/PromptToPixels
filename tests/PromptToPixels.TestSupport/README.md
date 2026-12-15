@@ -69,7 +69,7 @@ From the repository root:
 
 ```shell
 dotnet build
-dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
+dotnet test --filter-not-trait "Category=Benchmark"
 ```
 
 The second command runs the tests of the projects that use this library. This library has no

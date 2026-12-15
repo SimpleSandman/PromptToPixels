@@ -12,7 +12,7 @@ job repository.
 From the repository root, the everyday run of every test project:
 
 ```shell
-dotnet test --filter-not-trait "Category=Benchmark" --max-parallel-test-modules 1
+dotnet test --filter-not-trait "Category=Benchmark"
 ```
 
 Only this project:

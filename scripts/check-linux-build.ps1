@@ -18,7 +18,7 @@
 #      this computer can reach that server except containers on the same network. Then it waits
 #      until the server accepts connections.
 #   5. Starts one SDK container on the same network, with the export mounted READ-ONLY. Inside, it
-#      copies the files to /work and runs:  dotnet test --filter-not-trait Category=Benchmark --max-parallel-test-modules 1
+#      copies the files to /work and runs:  dotnet test --filter-not-trait Category=Benchmark
 #      The tests get their connection string from the environment variable
 #      ConnectionStrings__PromptToPixels, which overrides the user secret used on Windows.
 #      The container cannot write to this computer. Docker removes it when it exits (--rm).
@@ -48,6 +48,8 @@
 # because the tests of PromptToPixels.Data.Tests fail, by design, when no database answers.
 # Version 5 (2026-12-10) runs one test project at a time, because two test projects create
 # scratch databases on the same server and one test compares the server's scratch databases.
+# Version 6 (2026-12-15) lets the test projects run side by side again, because that test now
+# asks the server for one database by name.
 
 param(
     # Folder that holds PromptToPixels.slnx. Empty means the repository this script lives in. The
@@ -386,7 +388,7 @@ try {
     # inside the container, so PowerShell only ever reads one stream.
     # -----------------------------------------------------------------------------------------
     Write-Host 'Step 5: building and testing inside a Linux container...'
-    $inner = '(cp -r /src /work && cd /work && uname -srm && dotnet --version && dotnet test --filter-not-trait Category=Benchmark --max-parallel-test-modules 1) 2>&1'
+    $inner = '(cp -r /src /work && cd /work && uname -srm && dotnet --version && dotnet test --filter-not-trait Category=Benchmark) 2>&1'
     $mount = 'type=bind,source=' + $exportDir + ',target=/src,readonly'
 
     $lines.Add('Linux check for PromptToPixels')
