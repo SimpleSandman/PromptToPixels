@@ -46,7 +46,7 @@ are [PromptToPixels.SchemaTool](../PromptToPixels.SchemaTool/README.md),
 | `Schema/Scripts/` | The numbered schema scripts, embedded in the assembly | [0001-create-schema-journal.sql](Schema/Scripts/0001-create-schema-journal.sql), [0002-create-job-tables.sql](Schema/Scripts/0002-create-job-tables.sql) |
 | `Schema/` | The rules for a list of scripts, the hash, the runner, and the logic of the console's two commands | [SchemaScriptRunner](Schema/SchemaScriptRunner.cs), [SchemaScriptList](Schema/SchemaScriptList.cs), [SchemaScriptName](Schema/SchemaScriptName.cs), [SchemaScriptHash](Schema/SchemaScriptHash.cs), [SchemaScriptException](Schema/SchemaScriptException.cs), [EmbeddedSchemaScripts](Schema/EmbeddedSchemaScripts.cs), [SchemaToolCommand](Schema/SchemaToolCommand.cs) |
 | `Scratch/` | Naming, creating, and dropping scratch databases | [ScratchDatabase](Scratch/ScratchDatabase.cs), [ScratchDatabaseName](Scratch/ScratchDatabaseName.cs) |
-| `Scaffolding/` | Generating the EF Core model from a scratch database, writing its files, and finding the repository root | [ModelScaffolder](Scaffolding/ModelScaffolder.cs), [GeneratedFile](Scaffolding/GeneratedFile.cs), [GeneratedModelWriter](Scaffolding/GeneratedModelWriter.cs), [GeneratedModelWriteResult](Scaffolding/GeneratedModelWriteResult.cs), [RepositoryLocator](Scaffolding/RepositoryLocator.cs) |
+| `Scaffolding/` | Generating the EF Core model from a scratch database, writing its files, and finding the repository root | [ModelScaffolder](Scaffolding/ModelScaffolder.cs), [ModelScaffoldResult](Scaffolding/ModelScaffoldResult.cs), [GeneratedFile](Scaffolding/GeneratedFile.cs), [GeneratedModelWriter](Scaffolding/GeneratedModelWriter.cs), [GeneratedModelWriteResult](Scaffolding/GeneratedModelWriteResult.cs), [RepositoryLocator](Scaffolding/RepositoryLocator.cs) |
 | `Persistence/` | The hand-written halves of the generated context and of `Job`: the concurrency token of the job row | [PromptToPixelsDbContext](Persistence/PromptToPixelsDbContext.cs), [Job](Persistence/Job.cs) |
 | `Persistence/Generated/` | The generated EF Core model. Generated files only, written by the `scaffold` command | [PromptToPixelsDbContext](Persistence/Generated/PromptToPixelsDbContext.cs), [Job](Persistence/Generated/Job.cs), [JobStage](Persistence/Generated/JobStage.cs), [JobEvent](Persistence/Generated/JobEvent.cs) |
 | `Jobs/` | The job repository, and the mapping between the Domain job, through the project reference to PromptToPixels.Domain, and the stored rows | [JobRepository](Jobs/JobRepository.cs), [JobMapping](Jobs/JobMapping.cs), [StoredTime](Jobs/StoredTime.cs), [StoredJobException](Jobs/StoredJobException.cs), and the text classes [JobStatusText](Jobs/JobStatusText.cs), [StageStatusText](Jobs/StageStatusText.cs), [StageTypeText](Jobs/StageTypeText.cs), [OutOfScopeReasonText](Jobs/OutOfScopeReasonText.cs) |
@@ -160,9 +160,12 @@ error codes, and paths relative to the repository root, never an exception messa
 ### Generating the EF Core model
 
 The model in `Persistence/Generated` is generated from the schema scripts, never written by hand.
-`ModelScaffolder.ScaffoldAsync` creates a scratch database with `CreateWithSchemaAsync`, holds it
-with `await using`, calls `ScaffoldDatabase` with its connection string, and so drops the database
-before it returns, also when scaffolding throws.
+`ModelScaffolder.ScaffoldAndDropAsync` takes over a scratch database that holds the schema: it
+holds it with `await using`, calls `ScaffoldDatabase` with its connection string, and so drops the
+database before it returns, also when scaffolding throws. `ModelScaffolder.ScaffoldAsync` creates
+a scratch database with `CreateWithSchemaAsync`, keeps its name, hands it to
+`ScaffoldAndDropAsync`, and returns a `ModelScaffoldResult` with the files and the name of the
+dropped database. The `scaffold` command uses the files only and writes no database name.
 
 `ScaffoldDatabase` builds EF Core's design-time services itself, on a new service collection for
 every call, in the order EF Core's documentation on design-time services gives: the provider's own
@@ -307,6 +310,7 @@ connection string, and no message holds the value. It registers three things:
 | Scratch databases live in this project | `CreateWithSchemaAsync` builds on the runner here, and nothing in them is tied to a test framework. | A class that drops databases ships in a source project, kept safe by the name guard. |
 | A scratch name is a fixed prefix and a new GUID, checked against one exact shape | Every name is new, a leftover is easy to find, and the name can go into SQL text safely. | A name says nothing about which test made it. |
 | Every drop uses `WITH (FORCE)`, and a second `DisposeAsync` does nothing | A connection left open cannot keep a scratch database alive, and dispose is safe to call twice. | Sessions still using that database are ended, and a failed drop is not retried. |
+| `ScaffoldAndDropAsync` disposes the scratch database it is given | A caller that created the database can see it exist and then be gone, by its name, without listing the databases of other callers. | A method that disposes what it is given is unusual, so its name and its comment say so. |
 | Every `await` uses `ConfigureAwait(false)` | Nothing here needs to resume on a captured context. | Each `await using` takes the longer form. |
 | The model is generated by EF Core's scaffolding service, called from this project's own code, not by the `dotnet ef` tool | The `scaffold` command and the drift test run the same code with the same options, so what the command writes and what the test expects cannot drift apart. | The service is put together by hand from the documented steps, which this project now has to keep working. |
 | The reference to the design package is private | `PrivateAssets="all"` keeps the package from flowing into projects that reference Data, and a test checks that no public member of Data names one of its types. | Every project that runs the scaffolding code, the console and the test project, needs its own reference to the package. |
