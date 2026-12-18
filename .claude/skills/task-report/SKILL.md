@@ -38,7 +38,13 @@ comes from a command that ran in this session.
    The plan file, if plan mode wrote one, by its shortened location (see the rules).
 10. **Not verified.** Anything you could not run or check, and the statements you are
     least sure of.
-11. **Task extras.** Any further items the task asks for in its report.
+11. **Corrected sentences.** Every sentence you corrected under rule 14 of `CLAUDE.md`,
+    old and new, with its file. Write "none" if there are none.
+12. **Dialogs.** Every permission dialog you know you caused: its command or its file,
+    and whether the user allowed or declined it. Write "none known" if you know of none.
+13. **Diagrams.** Every Mermaid diagram you added or changed in a README, each in a code
+    block of its own, with its file. Write "none" if there are none.
+14. **Task extras.** Any further items the task asks for in its report.
 
 ## Rules
 
