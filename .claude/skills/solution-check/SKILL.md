@@ -1,11 +1,11 @@
 ---
-name: verify
+name: solution-check
 description: Build the solution, run the non-benchmark tests for the solution and for each test project, check the READMEs and whitespace, then report the results as text. Use after any code change, before the task report, and whenever the user asks whether the build or tests pass.
 ---
 
-# Verify
+# Solution check
 
-Run these from the repository root, in order, each command by itself, and stop at the first failure:
+Run these from the repository root, in order, each command by itself. When a command fails, run none of the later ones:
 
 1. `dotnet build --nologo --no-incremental` (a full rebuild, so that the warning count comes from a compile made in this run)
 2. `dotnet test --filter-not-trait "Category=Benchmark"`
@@ -28,4 +28,4 @@ Rules:
 
 - Never describe a failure as fixed unless these commands were re-run after the fix and passed.
 - Never run benchmark-tagged tests or the measurement harness from this skill. They load models on the real GPU and run only when the user asks.
-- If no solution exists yet, say so instead of creating one.
+- Whether a failure ends the task is decided by the section "Decisions" of `CLAUDE.md`, not by this skill.

@@ -26,6 +26,17 @@ changelog.
 - Respect the content scope in CLAUDE.md. No image prompts or sample outputs.
 - Do not repeat CLAUDE.md or another README. Link to it.
 - When a change makes any statement false, fix the README in the same change.
+- Use a pattern word only where the code makes it true, and beside the
+  type it names: "aggregate", "repository" in the pattern sense, "port",
+  and "value object". "Entity" means a generated EF Core class. A recorded
+  status change is an "event", the code's word. Say once that nothing
+  subscribes to it. In a section that a change touches, replace "entry"
+  where it means such a change.
+- Do not write "domain event", "domain service", "bounded context", or
+  "ubiquitous language" about this repository, and do not call the
+  project "DDD" or "Domain-Driven Design". The code has none of the
+  four today. The list changes only when a task builds one of them
+  and says so.
 
 ## Diagrams
 

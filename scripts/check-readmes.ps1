@@ -8,7 +8,7 @@
     a developer README.md, written with the project-readme skill. This script checks only that the
     file exists. It cannot tell whether the README is accurate; code review does that.
 
-    The verify skill runs it after the build and the tests. The CI pipeline will call it later, so
+    The solution-check skill runs it after the build and the tests. The CI pipeline will call it later, so
     the result is carried by the exit code and plain text output. It never prompts and needs no
     arguments.
 
@@ -85,7 +85,7 @@ $missing = @(
         }
 )
 
-# The exit code is the result. The verify skill and the future CI step act on it, not on the text:
+# The exit code is the result. The solution-check skill and the future CI step act on it, not on the text:
 # any non-zero exit fails that step. The text tells a person which folders to fix.
 if ($missing.Count -gt 0) {
     Write-Output "Missing README.md in $($missing.Count) of $($projectFolders.Count) project folders:"

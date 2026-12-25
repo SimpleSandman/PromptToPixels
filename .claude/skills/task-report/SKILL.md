@@ -1,6 +1,6 @@
 ---
 name: task-report
-description: Write the final report for a task as text. Use at the end of every task, after the last change, and whenever the user asks for the task report.
+description: Write the final report for a task as text. Use at the end of every task, after the last change, after a stop, and whenever the user asks for the task report.
 ---
 
 # Task report
@@ -10,10 +10,26 @@ comes from a command that ran in this session.
 
 ## Before writing
 
-1. If any file changed since your last `verify` run, run the `verify` skill now.
+1. If any file changed since your last `solution-check` run, run the `solution-check`
+   skill now. After a stop, leave this step out (see "After a stop").
 2. Run these two commands, each by itself:
    - `git status --short --branch --untracked-files=all`
    - `git diff --stat`
+
+## After a stop
+
+The section "Decisions" of `CLAUDE.md` says what a stop is. When the report follows a
+stop, three things change:
+
+- Do not run the `solution-check` skill for this report. Run the two git commands of
+  step 2: they change nothing.
+- Open the report with an item 0, **Stop.** Name the stop condition, by its number in
+  `CLAUDE.md` or in the task's own words. Give the command or the action that led to it,
+  exactly as run, and its output or the refusal as text. Say what state the files are
+  in: which planned changes are done, which are half done, and which are not started.
+- Write items 1 to 14 as far as they apply. Item 4 gives the last `solution-check` run,
+  if there was one, and names every file changed since that run. An item that the stop
+  left empty gets "not reached".
 
 ## The report, in this order
 
@@ -21,8 +37,8 @@ comes from a command that ran in this session.
 2. **Plan differences.** Anything you added, left out, or did differently from the
    approved plan, and why. Write "none" if there are none.
 3. **Commands.** Every command you ran, exactly as run, with its pass or fail result.
-4. **Verify results.** Everything the `verify` skill reports, from the run made after
-   your last change.
+4. **Check results.** Everything the `solution-check` skill reports, from the run made
+   after your last change.
 5. **Test counts against the task.** The expected counts the task gave beside the actual
    counts, for each project and in total, with skipped tests counted separately. Explain
    any difference.
