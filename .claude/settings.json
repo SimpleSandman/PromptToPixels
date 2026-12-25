@@ -1,5 +1,6 @@
 {
   "autoMemoryEnabled": false,
+  "disableBundledSkills": true,
   "permissions": {
     "defaultMode": "plan",
     "disableBypassPermissionsMode": "disable",
@@ -149,7 +150,8 @@
       "Read(**/obj/**)",
       "Read(~/AppData/Roaming/Microsoft/UserSecrets/**)",
       "Edit(./.claude/settings.json)",
-      "Edit(./scripts/check-readmes.ps1)"
+      "Edit(./scripts/check-readmes.ps1)",
+      "mcp__*"
     ]
   }
 }
