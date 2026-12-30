@@ -151,6 +151,8 @@
       "Read(~/AppData/Roaming/Microsoft/UserSecrets/**)",
       "Edit(./.claude/settings.json)",
       "Edit(./scripts/check-readmes.ps1)",
+      "WebFetch",
+      "WebSearch",
       "mcp__*"
     ]
   }
