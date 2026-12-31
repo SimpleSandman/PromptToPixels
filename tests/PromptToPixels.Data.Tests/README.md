@@ -5,7 +5,7 @@ repository files that set up the local Postgres, [compose.yaml](../../compose.ya
 [.env.example](../../.env.example). The scratch database tests, the runner and command tests, the
 schema tests, the scaffold tests, the tests of the generated model and of what it stores, and the
 job repository tests need the local Postgres server. The tests of names, hashes, lists, the embedded scripts, generated file names, the root
-search, the writer, the test helpers, the project files, the catalog read check, the repository files, the job mapping,
+search, the writer, the test helpers, the project files, the repository files, the job mapping,
 and the repository's argument checks run in process with no server. No test here is in the Benchmark category. A test run starts, stops, and removes no container, because the test
 command runs without asking and containers are the user's to start and stop.
 
@@ -66,7 +66,7 @@ The `Benchmark` category is for tests that load and unload models on the real GP
 has none, so the filter leaves its count unchanged. The filter syntax and the Benchmark guard are
 described in the [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-15 on Windows, with the local Postgres running: 727 tests, all passed, none
+Observed on 2026-12-30 on Windows, with the local Postgres running: 710 tests, all passed, none
 skipped.
 
 The tests create and drop 65 scratch databases in one run, 25 for the class fixtures and 40 in
@@ -97,7 +97,6 @@ Neither message shows the connection string.
 | [TestDatabaseSettingsTests](Scratch/TestDatabaseSettingsTests.cs) | `TestDatabaseSettings` from PromptToPixels.Data.TestSupport, with plain words as values | The environment value alone, both values (the environment wins), and a null, empty, or blank environment value (the secret is used). Four mixes of missing values throw with the whole literal message. `ToString` names only the source. The two constants. Both "could not connect" messages as literals, and an undefined source throws naming `source`. |
 | [ScratchDatabaseTests](Scratch/ScratchDatabaseTests.cs) | `ScratchDatabase` and `TestDatabaseFactory` against the local Postgres | The fixture's database has a scratch name and is listed in `pg_database`. Its connection string reaches it (`current_database()`) and keeps the server's host, port, user, and password. The server is PostgreSQL 18. `DisposeAsync` drops a database after a connection to it was opened and closed. A second `DisposeAsync`, and one after `DropAsync`, throw nothing. Dropping a name that names no database throws nothing. A wrong password gives the "could not connect" message with SQLSTATE `28P01` inside, and neither password appears in the exception text. `ToString` is the name. |
 | [ScratchDatabaseSchemaTests](Scratch/ScratchDatabaseSchemaTests.cs) | `ScratchDatabase.CreateWithSchemaAsync`, and eight creations at once | A time at offset +02:00 gives the four tables and a journal of the two scripts with their hashes and the time in UTC. The database has a scratch name, is listed, and is gone after `DisposeAsync`. Null, empty, and blank connection strings are refused, naming `serverConnectionString`. Eight `CreateAsync` calls started together all succeed with eight different names. |
-| [CatalogReadCheckTests](Scratch/CatalogReadCheckTests.cs) | `CatalogReadCheck`, a test helper, and every C# file of the test sources | Six single lines: the catalog's name with the filter `WHERE datname = @name` is not reported, and the name alone, in upper case, with `LIKE`, or with the filter in lower case is. A line with the filter but without the name is not. The rule is per line. Carriage return and line feed endings give lines 2 and 4 in order. `NamingLines` finds reads with and without the filter in any case, and empty lines count for the numbers. Six paths for `IsScanned`: a `.cs` file, one under `bin`, one deeper under `obj`, one under a folder named `Cabinet`, a `.json` file, and a file named `bin.cs`. No test source outside `bin` and `obj` reads the catalog without the filter, and the same scan finds at least one read. |
 | [SchemaScriptNameTests](Schema/SchemaScriptNameTests.cs) | `SchemaScriptName` | Six names of the exact shape pass, `0000-a.sql` included. Twenty texts fail: no word, three or five digits, a letter in the number, an underscore, upper case, another or no extension, two hyphens, a trailing hyphen, a dot or space inside, padding, and a folder. A trailing line feed, an Arabic-Indic digit, and a letter outside ASCII fail. `NumberOf` reads 1, 42, 9999, and 0, and refuses a bad name naming `name`. |
 | [SchemaScriptTests](Schema/SchemaScriptTests.cs) | `SchemaScript` | A null name and a null text are refused by name. A bad name and an empty text are kept as given. |
 | [SchemaScriptExceptionTests](Schema/SchemaScriptExceptionTests.cs) | `SchemaScriptRule` and `SchemaScriptException` | The nine rule names in order. The exception returns the five values it was given. A null script name and a null list of applied names are refused by name. |
@@ -154,9 +153,8 @@ Neither message shows the connection string.
 ## Conventions
 
 - **Names**: `Member_Condition_Expected`, for example `DropAsync_NameOfNoDatabase_ThrowsNothing`.
-- **Layout**: `Scratch/` tests `Scratch/` in the source project, the settings reader, and the
-  catalog reads of the test sources, and holds the two fixtures and `CatalogReadCheck`, in the
-  namespace `PromptToPixels.Data.Tests.Scratch`.
+- **Layout**: `Scratch/` tests `Scratch/` in the source project and the settings reader, and holds
+  the two fixtures, in the namespace `PromptToPixels.Data.Tests.Scratch`.
   `Schema/` tests `Schema/` in the source project and the tables the scripts create, and holds the
   helpers `SchemaRow`, `SchemaQuery`, `SchemaAssert`, `JournalEntry`, and
   `SkipPhrases`, in the namespace `PromptToPixels.Data.Tests.Schema`. The database helpers
@@ -205,8 +203,8 @@ Neither message shows the connection string.
 - **Catalog reads by name**: no test reads the server's whole catalog of databases. Every read of
   it asks for one database by name, with `WHERE datname = @name` on the same line, so it sees
   nothing of the scratch databases that other classes create and drop at the same time.
-  [CatalogReadCheckTests](Scratch/CatalogReadCheckTests.cs) keeps it so by scanning the test
-  sources, and the assembly has no collection definition.
+  A guard in [PromptToPixels.Solution.Tests](../PromptToPixels.Solution.Tests/README.md) keeps it
+  so by scanning the test sources, and this assembly has no collection definition.
 - **Generated text stays out of the log**: no generated text, and no bytes made from it, is passed
   to an assert method. Each check on it goes into a local `bool` first, and the failure message
   names the file and the fragment. `GeneratedModelComparison` reports file names and line numbers
@@ -341,10 +339,6 @@ These gaps exist today. Nothing in this list is tested.
 - The `ScaffoldAsync` test of `ScaffoldLeftoverTests` never sees its database exist, because the
   database is created and dropped inside the call. For the drop itself it rests on the
   `ScaffoldAndDropAsync` test, which sees its own database before and after.
-- `CatalogReadCheckTests` reads source text, so a query whose catalog name is built from pieces at
-  run time passes it.
-- The form of the guard's failure message: each hit as the path from the repository root with
-  forward slashes, a colon, and the line number, one hit on a line, and no source text.
 - The `InvalidOperationException` of `ModelScaffolder` for a provider assembly that names no
   design-time services.
 - The `scaffold` command's line for a failed schema script, which the embedded scripts cannot

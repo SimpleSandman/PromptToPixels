@@ -1,4 +1,4 @@
-namespace PromptToPixels.Data.Tests.Scratch;
+namespace PromptToPixels.Solution.Tests.CatalogReads;
 
 /// <summary>
 /// Finds the lines of a source text that name the server's catalog of databases, and among them the lines that do not ask

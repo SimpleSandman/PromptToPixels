@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The target framework, nullable reference types, and implicit usings are set for every project in
+       Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
+
+  <!-- This project references no other project, on purpose. Its tests read the repository's files as text, so they
+       hold for every project alike and have no tie to any one of them. -->
+
+  <PropertyGroup>
+    <!-- xunit.v3 on Microsoft Testing Platform builds the test project as its own executable. -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+</Project>

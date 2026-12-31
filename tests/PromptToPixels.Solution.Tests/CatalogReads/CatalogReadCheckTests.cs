@@ -1,10 +1,8 @@
 using System.Globalization;
 
-using PromptToPixels.Data.Scaffolding;
-
 using Xunit;
 
-namespace PromptToPixels.Data.Tests.Scratch;
+namespace PromptToPixels.Solution.Tests.CatalogReads;
 
 /// <summary>
 /// Tests CatalogReadCheck on sample lines and paths, and uses it to scan every C# file of the test sources: no test reads
@@ -146,7 +144,7 @@ public class CatalogReadCheckTests
     // file in a bin or obj folder is ever read. Fails with a fixed sentence when the repository root is not found.
     private static List<(string RelativePath, string Text)> TestSources()
     {
-        string? root = RepositoryLocator.FindRoot(AppContext.BaseDirectory, File.Exists);
+        string? root = SolutionRoot.Find(AppContext.BaseDirectory, File.Exists);
         if (root is null)
         {
             Assert.Fail("PromptToPixels.slnx was not found above the test output folder.");
