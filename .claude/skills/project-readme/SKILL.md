@@ -83,8 +83,11 @@ moves between them, or the branches of a decision.
    retell it. A diagram can carry the flow (see "Diagrams").
 5. `## Design decisions`: a table with columns Decision, Reason, Tradeoff.
    One row for each decision, with a sentence or two in each cell.
-6. `## Dependencies`: project references and NuGet packages, and why each is
-   needed. Say "none" if there are none.
+6. `## Dependencies`: first the project's side of the reference rule, as its
+   row in `tests/PromptToPixels.Solution.Tests/References/ReferenceTable.cs`
+   gives it: core, adapter, host, or tool, with a relative link to that file.
+   Then project references and NuGet packages, and why each is needed. Say
+   "none" if there are none.
 7. `## Build and test`: the exact commands from CLAUDE.md that apply here.
 8. `## Not built yet`: what later work will add, clearly marked as not existing.
 

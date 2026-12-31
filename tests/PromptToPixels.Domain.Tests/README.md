@@ -26,7 +26,7 @@ has none, so the filter leaves its count unchanged, and the command stays the sa
 projects. The filter syntax and the Benchmark guard are described in the
 [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-11 on Windows: 345 tests, all passed, none skipped.
+Observed on 2026-12-30 on Windows: 336 tests, all passed, none skipped.
 
 ## What is covered
 
@@ -47,7 +47,6 @@ Observed on 2026-12-11 on Windows: 345 tests, all passed, none skipped.
 | [JobMarkSavedTests](Jobs/JobMarkSavedTests.cs) | `Job.MarkSaved` | It sets the token and empties the list and changes nothing else. It replaces a rebuilt job's token. Later entries are kept in order. No other method changes the token. |
 | [ConcurrencyTokenTests](Jobs/ConcurrencyTokenTests.cs) | `ConcurrencyToken` | Equal values are equal by `Equals` and `==` and hash alike. Different values are not equal. |
 | [JobConcurrencyExceptionTests](Jobs/JobConcurrencyExceptionTests.cs) | `JobConcurrencyException` | The job id and the inner exception it was built with come back. The type is sealed and derives directly from `Exception`. |
-| [JobSurfaceTests](Jobs/JobSurfaceTests.cs) | The public surface of `Job` and `JobStage` | No public setter, no public constructor, no public `JobStage` method besides its getters, both lists are `ReadOnlyCollection<T>`, and the declared public members match a list written out by hand. |
 | [JobWholeRunTests](Jobs/JobWholeRunTests.cs) | Whole runs | Every stage succeeds: eight entries. Retries and skips: 11 entries and attempt counts 2, 2, and 0. Generate fails twice: eight entries, Caption never started, and nothing next. |
 | [JobCaptureTests](Jobs/JobCaptureTests.cs) | `JobCapture`, the test helper in PromptToPixels.TestSupport | Two captures of one job are equal and hash alike. Two jobs that differ only in the Caption stage's last error are not equal. A copy whose creation time shows the same instant at +02:00 is not equal. |
 | [JobRequestLimitsTests](Requests/JobRequestLimitsTests.cs) | `JobRequestLimits` | The prompt limit 2000, the smallest seed 0, and the largest seed 9223372036854775807, each written as a literal. |
@@ -141,6 +140,8 @@ These gaps exist today. Nothing in this list is tested.
 
 - That the job reads no clock, creates no random value of its own, and compares no two times is
   checked by reading the code.
+- That `Job` and `JobStage` have no public setter and no public constructor, and that the lists
+  `Stages` and `PendingEvents` cannot be cast back and changed, is checked by reading the code.
 - That `ConcurrencyToken` declares no operator of its own is checked by reading the code.
 - That the id is made from the creation time after the cut. The id holds the creation time in
   Unix milliseconds, which a cut below a microsecond never changes, so no test can tell the two

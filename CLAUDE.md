@@ -41,6 +41,7 @@ Your plan lists every file you will create, change, or delete, with each deletio
 14. A sentence that your change makes false may be corrected, text only: a sentence in a comment or in a project README, in any file that rule 16 does not close. Change no code for it, and quote each such sentence in your report, old and new, with its file.
 15. In `src/PromptToPixels.Domain` and `src/PromptToPixels.Data` every `await` uses `ConfigureAwait(false)`. Test code does not use it. In any other project, follow the files that are there. New code under `src` takes the current time from a `TimeProvider` that it is given, and never from `DateTime.UtcNow`, `DateTimeOffset.UtcNow`, or `DateTime.Now`.
 16. Off limits unless the task names the file: the repo-root `README.md`, `CLAUDE.md`, everything under `.claude` and under `scripts`, `compose.yaml`, `Directory.Packages.props`, `Directory.Build.props`, `nuget.config`, every project file, the schema scripts in `src/PromptToPixels.Data/Schema/Scripts`, and the generated model (rule 8). Add no package and no project unless the task names it.
+17. New code goes where the reference rule puts it. `src/PromptToPixels.Domain` is the core: it references no project and no package, and a rule that decides something about a job belongs there. `src/PromptToPixels.Data` is the adapter for PostgreSQL and references only Domain. `src/PromptToPixels.Api` is a host: its handlers hold the HTTP use cases and take the ports that Domain declares, and only `Program.cs` names the namespace `PromptToPixels.Data` in code. `src/PromptToPixels.Integrations` references no project. The table in `tests/PromptToPixels.Solution.Tests` lists the references that each project may have, and a test compares it with the project files. If the work seems to need a reference that the table does not list, or the Data namespace in a second file of the Api, stop.
 
 ## Decisions
 
@@ -51,7 +52,7 @@ Stop means: change nothing more, and report what you saw with the `task-report` 
 Stop when any of these happens, and when anything happens that the task lists as a stop condition:
 
 1. A check before the plan, or a baseline run that the task asks for, gives another result than the task names.
-2. A build or a restore shows a warning or an error that the task does not explain.
+2. A restore or a build shows a warning or an error that the task does not explain and that is not a mistake in code you wrote in this task. A mistake of your own you fix in your own code, and you build again. Never clear a warning or an error by suppressing it, by changing a build setting, a package, or a version, or by changing a file outside the task: each of those is a stop. If the same error is still there after a second fix, stop.
 3. A test that the task specifies fails while the code follows the task. Do not change the expected result, and do not change the rule.
 4. A test that existed before the task fails. Never run again for a pass.
 5. A result differs between two runs of the same test.

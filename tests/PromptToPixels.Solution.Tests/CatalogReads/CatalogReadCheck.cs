@@ -2,7 +2,7 @@ namespace PromptToPixels.Solution.Tests.CatalogReads;
 
 /// <summary>
 /// Finds the lines of a source text that name the server's catalog of databases, and among them the lines that do not ask
-/// for one database by name. Also tells which files the scan of the test sources reads.
+/// for one database by name. Also tells which files a scan of C# sources reads.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -54,7 +54,7 @@ public static class CatalogReadCheck
         return NumbersOfLines(text, line => NamesCatalog(line) && !line.Contains(NameFilter, StringComparison.Ordinal));
     }
 
-    /// <summary>Tells whether the scan of the test sources reads a file.</summary>
+    /// <summary>Tells whether a scan of C# sources reads a file.</summary>
     /// <param name="relativePath">The file's path relative to the repository root, written with forward slashes.</param>
     /// <returns>
     /// True exactly when the path ends with <c>.cs</c>, compared ordinally, and no folder part of it is <c>bin</c> or
