@@ -2,9 +2,10 @@
 
 Tests for [PromptToPixels.Api](../../src/PromptToPixels.Api/README.md). The HTTP tests start the
 API inside the test process with `WebApplicationFactory`, on the in-memory server or on Kestrel at
-the loopback address, each class on a scratch database of its own on the local Postgres. The
-mapping, text, guard, settings, seed, and assertion tests, and the tests of the fake stage runner
-and the two repository doubles, are pure and need no server. The processor tests in `Processing/`
+the loopback address, each class on a scratch database of its own on the local Postgres. They send
+tokens that the test project mints itself, so no test needs an identity provider. The
+mapping, text, guard, settings, scope, seed, and assertion tests, and the tests of the fake stage
+runner and the two repository doubles, are pure and need no server. The processor tests in `Processing/`
 run `JobProcessor` from [PromptToPixels.Domain](../../src/PromptToPixels.Domain/README.md) on the
 host's own repository with a scripted fake runner, and the acceptance tests among them read the
 result over HTTP.
@@ -32,9 +33,9 @@ The `Benchmark` category is for tests that load and unload models on the real GP
 has none, so the filter leaves its count unchanged. The filter syntax and the Benchmark guard are
 described in the [Harness.Tests README](../PromptToPixels.Harness.Tests/README.md#how-to-run).
 
-Observed on 2026-12-11 on Windows, with the local Postgres running: 316 tests, all passed, none
-skipped. The run creates and drops 16 scratch databases, one for each class that names a fixture
-derived from `ApiFixture`, counted from the code.
+Observed on 2027-01-01 on Windows, with the local Postgres running: 402 tests, all passed, none
+skipped. The run creates and drops 20 scratch databases, one for each class that names `ApiFixture`
+or a fixture derived from it, counted from the code.
 
 ## What is covered
 
@@ -52,6 +53,13 @@ derived from `ApiFixture`, counted from the code.
 | [FixedClockAndSeedTests](Jobs/FixedClockAndSeedTests.cs) | `POST /jobs` with a fake clock and a fixed seed source | `createdAt` is the clock's time cut to whole microseconds. With no seed the job gets the source's value and the source is asked once. With a seed the source is not asked. |
 | [KestrelBodyLimitTests](Hosting/KestrelBodyLimitTests.cs) | The API on Kestrel and its body limit | A host on a port the system picks answers 404 for an unknown job and 202 for a small POST. A body of exactly 65,536 bytes reaches the prompt rule. A body of 65,537 bytes gives 413 with a problem details body and no prompt text, with a `Content-Length` header and, observed, in chunks. The limit constant is 65,536. |
 | [DatabaseSettingsTests](DatabaseSettingsTests.cs) | `DatabaseSettings.ReadConnectionString` | A missing key, an empty value, and a blank value give the fixed message, compared with a literal. A set value comes back unchanged. |
+| [AuthenticationSettingsTests](Security/AuthenticationSettingsTests.cs) | `AuthenticationSettings.Read` | A missing, an empty, and a blank authority or audience give the fixed message of that setting, compared with a literal. Two set values come back unchanged. |
+| [ScopeSetTests](Security/ScopeSetTests.cs) | `ScopeSet.Contains`, the scope check | The scope alone, first, second, in a second value, and behind two spaces is found. A longer entry, another letter case, and a tab as the separator are no match. The argument checks. |
+| [ScopeRequirementTests](Security/ScopeRequirementTests.cs) | The constructor of `ScopeRequirement` | Null, an empty, and a blank text and one with a space inside are refused. A valid scope is kept. |
+| [TokenAnswerTests](Security/TokenAnswerTests.cs) | The 401, and the token that gets through | No token on each route, in both environments, and another scheme give the bare `Bearer` challenge. Six refused tokens give `invalid_token`, and no body repeats the wrong audience or the wrong issuer. A valid token reaches the handler. The token is checked before the body, and outside the three routes too. With `Accept: text/plain` the 401 has a `text/plain` body (observed). |
+| [ScopeAnswerTests](Security/ScopeAnswerTests.cs) | The 403, and the scopes that get through | Each scope alone opens its own routes. Without it, a 403 with no challenge, nothing stored, and the same answer for an existing job, an unknown id, and a segment that is no GUID. Scopes in another form do not count. Without the scope, a POST of `text/plain` gives 415 and `GET /jobs` gives 405 (observed). |
+| [TokenClaimsTests](Security/TokenClaimsTests.cs) | The claims of a validated token | Two scopes in one claim arrive as one claim with the whole text (observed). `sub` keeps its name. |
+| [AuthenticationOptionsTests](Security/AuthenticationOptionsTests.cs) | The bearer options of a running host | The authority and the audience of the settings. HTTPS for the metadata document is required in Production and not in Development. |
 | [DatabaseNameGuardTests](Hosting/DatabaseNameGuardTests.cs) | `DatabaseNameGuard`, a test helper | Equal names match. Different names, names that differ in case, a null host name, and an empty host name do not. `Ensure` throws for different names and returns for equal ones. |
 | [JobResponseMapperTests](Jobs/JobResponseMapperTests.cs) | `JobResponseMapper` and `FailureMessages`, on jobs in memory | The status, end time, and failure of all twelve scenarios, and three stages in order for each. Stage values of five scenarios, including the skipped refine stage whose duration spans the wait. The three failures, a restored failed job with no failed stage, and a restored cancelled job. The copied values, a null job, the three sentences as literals, a reason outside the enum, and `DurationMs` at eight edges. |
 | [JobWireTextTests](Jobs/JobWireTextTests.cs) | `JobWireText` | Fifteen literals, the same fifteen beside Data's stored texts, a walk over each of the four enums, a value outside each enum, and the two failure kinds. |
@@ -92,10 +100,19 @@ derived from `ApiFixture`, counted from the code.
 - **Framework wording is never asserted**: for a body the framework writes, a test checks only the
   status, the content type, the `status` member, and the absence of a text, through
   `ResponseAssert`.
-- **Observation tests**: a test of behavior that no page that was read describes. It accepts only
-  the outcomes its row allows, pins the one seen, and its comment says it was observed on
-  2026-12-10 with Microsoft.AspNetCore.App 10.0.16 and Microsoft.AspNetCore.Mvc.Testing 10.0.15,
-  not documented.
+- **Observation tests**: a test of behavior that no page that was read describes. It pins the
+  outcome that was seen, and its comment gives the date and the versions and says that the behavior
+  is not documented. Most were observed on 2026-12-10 with Microsoft.AspNetCore.App 10.0.16 and
+  Microsoft.AspNetCore.Mvc.Testing 10.0.15. The three in `Security/` were observed on 2027-01-01 with
+  Microsoft.AspNetCore.App 10.0.16.
+- **Tokens**: every client starts with the default token, which is valid and holds both scopes. A
+  test that needs another one, or none, sets `client.DefaultRequestHeaders.Authorization` to its own
+  value or to null. Each refused token differs from a valid one in one way. Times in a token are
+  fixed instants, never the clock.
+- **No token in the output**: a theory names its token by a case name, and no assert receives a token.
+  No key and no token is in a file.
+- **The challenge header**: `WWW-Authenticate` is read through `response.Headers.NonValidated`, the
+  view that neither parses nor validates a value when it is read.
 - **Secrets out of assertions**: no assert receives a connection string, and the factory and the
   fixtures do not override `ToString`. Database names are compared, never connection strings. The
   settings tests use the plain word `value-from-configuration` and compare it in a local `bool`.
@@ -123,11 +140,18 @@ derived from `ApiFixture`, counted from the code.
 No fixture files.
 
 - [ApiTestFactory](Hosting/ApiTestFactory.cs) derives from `WebApplicationFactory<Program>`. It adds
-  the scratch connection string in `CreateHost` with `ConfigureHostConfiguration`, sets the
-  environment with `UseEnvironment`, and passes an optional change to the services to
-  `ConfigureTestServices`.
+  the scratch connection string and the two authentication settings in `CreateHost` with
+  `ConfigureHostConfiguration`, sets the environment with `UseEnvironment`, and passes an optional
+  change to the services to `ConfigureTestServices`. Before that change it gives the bearer options
+  the metadata document of `TestTokens`, which is the one thing it changes about authentication:
+  where the issuer and the keys come from. Its `ConfigureClient` puts the default token on every
+  client.
+- [TestTokens](Security/TestTokens.cs) stands in for an identity provider. It makes two RSA keys in
+  memory, a metadata document with the issuer name and the public half of the first key, and every
+  token the tests send. The second key signs the token with an unknown key. The unsigned token is
+  built without the token library.
 - [ApiFixture](Hosting/ApiFixture.cs) is the class fixture. It also counts the job rows through a
-  host's context factory. Three fixtures derive from it:
+  host's context factory. Four fixtures derive from it:
   [KestrelApiFixture](Hosting/KestrelApiFixture.cs) calls `UseKestrel` with the loopback address and
   port 0, then `StartServer`, before the guard.
   [ThrowingRepositoryApiFixture](Hosting/ThrowingRepositoryApiFixture.cs) swaps in
@@ -135,6 +159,8 @@ No fixture files.
   no other file holds.
   [FixedClockAndSeedApiFixture](Hosting/FixedClockAndSeedApiFixture.cs) swaps in a
   `FakeTimeProvider` and a [FixedSeedSource](Seeds/FixedSeedSource.cs) that counts its calls.
+  [ClaimCaptureApiFixture](Hosting/ClaimCaptureApiFixture.cs) adds an event to the bearer handler
+  that only reads: it keeps the claims of the last accepted token.
 - [RequestBody](Http/RequestBody.cs) and [ResponseAssert](Http/ResponseAssert.cs) build bodies and
   check problem details responses.
 - [FakeStageRunner](Processing/FakeStageRunner.cs) answers from a script of
@@ -149,7 +175,7 @@ No fixture files.
 - The five processor classes reuse `FixedClockAndSeedApiFixture` and need the database. The two
   classes that test the doubles need neither a database nor a host.
 
-Observed in this session's runs:
+Observed in the test runs:
 
 - The test project sees `Program` with nothing added to `Program.cs`.
 - With `PromptToPixels.slnx` and no `.sln` file, the host's content root is the Api project's
@@ -158,6 +184,10 @@ Observed in this session's runs:
   Production.
 - A host on Kestrel at the loopback address, on a port the system picks, starts, passes the guard,
   and answers.
+- The two authentication settings added in `CreateHost` reach the bearer options, and the host
+  accepts the tokens of `TestTokens` on the in-memory server and on Kestrel.
+- The test project sees the types of the bearer handler and of the token library through its
+  reference to the Api project.
 
 ## Toolchain
 
@@ -169,6 +199,8 @@ Observed in this session's runs:
   [CLAUDE.md](../../CLAUDE.md) explains why.
 - `Microsoft.AspNetCore.Mvc.Testing` 10.0.15 provides `WebApplicationFactory`.
 - `Microsoft.Extensions.TimeProvider.Testing` 10.11.0 provides `FakeTimeProvider`.
+- No package reference for the tokens: the bearer handler and the token library come through the Api
+  project.
 - No `UserSecretsId`: the connection string of the test database server is read by
   [PromptToPixels.Data.TestSupport](../PromptToPixels.Data.TestSupport/README.md).
 - Five project references: `PromptToPixels.Api`, `PromptToPixels.Data`, `PromptToPixels.Domain`,
@@ -182,7 +214,12 @@ Observed in this session's runs:
 
 These gaps exist today. Nothing in this list is tested.
 
-- The host's start when the connection string is missing. `DatabaseSettings` is tested on its own.
+- The host's start when the connection string or an authentication setting is missing.
+  `DatabaseSettings` and `AuthenticationSettings` are tested on their own.
+- The log lines of a refused token.
+- A token that is not yet valid.
+- A token whose `aud` is a list.
+- A request for the metadata document over the network. No test makes one.
 - `DatabaseSettings.ReadConnectionString` with a null configuration.
 - Which `AcceptedAtRoute` overload the handler binds. A test follows the `Location` header, but no
   test names the overload.

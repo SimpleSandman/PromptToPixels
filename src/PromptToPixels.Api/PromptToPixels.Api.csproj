@@ -3,8 +3,8 @@
   <!-- The target framework, nullable reference types, and implicit usings are set for every project in
        Directory.Build.props in the repository root. Package versions are set in Directory.Packages.props. -->
 
-  <!-- The Web SDK builds the HTTP API. This project references no package. It builds on the Web SDK and on the two
-       project references below. -->
+  <!-- The Web SDK builds the HTTP API. This project builds on the Web SDK, on two packages, and on the two project
+       references below. -->
 
   <PropertyGroup>
     <!-- Names the user's secrets file, which holds the connection string for the local Postgres. It is the same id as in
@@ -19,6 +19,15 @@
     <ProjectReference Include="..\PromptToPixels.Data\PromptToPixels.Data.csproj" />
     <!-- The Domain job, the repository port IJobRepository, and the request validator. -->
     <ProjectReference Include="..\PromptToPixels.Domain\PromptToPixels.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The JWT bearer handler, which validates the token of a request. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- No code here uses this package. Without this line it was restored as a transitive package at 10.0.2, and NuGet
+         warned of a known high severity vulnerability in that version (NU1903, GHSA-jhxf-6qff-p2jg). The direct
+         reference raises it to the version in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
 </Project>

@@ -2,11 +2,14 @@
 
 The HTTP API for generation jobs. It takes a job request, checks it with the Domain's request
 rules, stores the job through the job repository of
-[PromptToPixels.Data](../PromptToPixels.Data/README.md), and returns the job by id. Its tests are
-in [PromptToPixels.Api.Tests](../../tests/PromptToPixels.Api.Tests/README.md).
+[PromptToPixels.Data](../PromptToPixels.Data/README.md), and returns the job by id. Every request
+needs a JSON Web Token that the API validates. Its tests are in
+[PromptToPixels.Api.Tests](../../tests/PromptToPixels.Api.Tests/README.md).
 
 ## Status
 
+- A request with no valid token gets 401, on every path. `POST /jobs` needs the scope `jobs.write`,
+  and the two GET routes need `jobs.read`. A valid token without the scope gets 403.
 - `POST /jobs` validates the request, picks a seed and the default workflow name when they are
   missing, creates and stores the job, and answers 202 with the job body and a link to it.
 - `GET /jobs/{id}` answers 200 with the job body, or 404.
@@ -22,6 +25,7 @@ in [PromptToPixels.Api.Tests](../../tests/PromptToPixels.Api.Tests/README.md).
 | (project root) | Start-up, the request body limit, and the connection string | [Program.cs](Program.cs), [ApiLimits](ApiLimits.cs), [DatabaseSettings](DatabaseSettings.cs) |
 | `Jobs/` | The routes and handlers, the request and response types, the mapping to the job body, and its fixed texts | [JobEndpoints](Jobs/JobEndpoints.cs), [CreateJobRequest](Jobs/CreateJobRequest.cs), [JobResponse](Jobs/JobResponse.cs), [StageResponse](Jobs/StageResponse.cs), [FailureResponse](Jobs/FailureResponse.cs), [ArtifactsResponse](Jobs/ArtifactsResponse.cs), [JobResponseMapper](Jobs/JobResponseMapper.cs), [JobWireText](Jobs/JobWireText.cs), [FailureMessages](Jobs/FailureMessages.cs) |
 | `Requests/` | The keys and sentences of the 400 for a refused request | [RequestValidationErrors](Requests/RequestValidationErrors.cs) |
+| `Security/` | The two authentication settings, the bearer scheme, the policies, and the scope check | [AuthenticationSettings](Security/AuthenticationSettings.cs), [SecurityRegistration](Security/SecurityRegistration.cs), [ApiScopes](Security/ApiScopes.cs), [ScopeSet](Security/ScopeSet.cs), [ScopeRequirement](Security/ScopeRequirement.cs), [ScopeAuthorizationHandler](Security/ScopeAuthorizationHandler.cs) |
 | `Seeds/` | The seed of a request that names none | [ISeedSource](Seeds/ISeedSource.cs), [RandomSeedSource](Seeds/RandomSeedSource.cs) |
 | `Properties/` | The launch profile for a run by hand | [launchSettings.json](Properties/launchSettings.json) |
 
@@ -31,16 +35,24 @@ in [PromptToPixels.Api.Tests](../../tests/PromptToPixels.Api.Tests/README.md).
 
 ### The routes
 
-| Route | Success | Errors |
-|---|---|---|
-| `POST /jobs` | 202, the job body, and a `Location` header that points to `GET /jobs/{id}` | 400 for a refused request, 400 for a body that cannot be read, 415 for another content type or none, 413 for a body over the limit, 500 |
-| `GET /jobs/{id}` | 200 and the job body | 400 for an id that is not a GUID, 404 for an id that no job has, 500 |
-| `GET /jobs/{id}/artifacts` | 200 and `{"artifacts":[]}` | The same as `GET /jobs/{id}` |
+| Route | Scope | Success | Errors |
+|---|---|---|---|
+| `POST /jobs` | `jobs.write` | 202, the job body, and a `Location` header that points to `GET /jobs/{id}` | 401 with no valid token, 403 without the scope, 400 for a refused request, 400 for a body that cannot be read, 415 for another content type or none, 413 for a body over the limit, 500 |
+| `GET /jobs/{id}` | `jobs.read` | 200 and the job body | 401 with no valid token, 403 without the scope, 400 for an id that is not a GUID, 404 for an id that no job has, 500 |
+| `GET /jobs/{id}/artifacts` | `jobs.read` | 200 and `{"artifacts":[]}` | The same as `GET /jobs/{id}` |
 
-A known path with a method it does not take answered 405 with an `Allow` header that lists the
-method it takes, in this repository's tests. `{id}` has no route constraint: a constraint that
-fails gives 404, while an id that is not a GUID is a bad request, so the `Guid` parameter's own
-parsing answers it with 400.
+The 401 and the 403 come before the handler runs. So nothing is stored, and a caller without
+`jobs.read` gets the same 403 for an id that exists, for one that does not, and for a text that is
+no id. Every other path and method asks for a valid token and for no scope.
+
+The 403 of a route is shown for requests that reach that route. Observed on 2027-01-01 with
+`Microsoft.AspNetCore.App` 10.0.16: with a valid token and without the scope, a `POST /jobs` with
+the content type `text/plain` answered 415, and `GET /jobs` answered 405. Nothing was stored.
+
+With a valid token, a known path with a method it does not take answered 405 with an `Allow` header
+that lists the method it takes, in this repository's tests. `{id}` has no route constraint: a
+constraint that fails gives 404, while an id that is not a GUID is a bad request, so the `Guid`
+parameter's own parsing answers it with 400.
 
 The request body has three members: `prompt`, required; `seed`, optional; and `workflowName`,
 optional, which defaults to `text-to-image`. The JSON reader refuses a member the request does not
@@ -96,7 +108,47 @@ as its `status` member: the exception handler writes the 500, and the status cod
 rest. `RouteHandlerOptions.ThrowOnBadRequest` is false in every environment, so a failed binding
 answers the same way in Development and in Production. When the client's `Accept` header excluded
 JSON, the tests saw two answers: the 500 came with the status and no body, and the 400 of a body
-that could not be read came with a `text/plain` body.
+that could not be read came with a `text/plain` body. The 401 of a request with no token came with
+a `text/plain` body too, observed on 2027-01-01 with `Microsoft.AspNetCore.App` 10.0.16.
+
+The `WWW-Authenticate` header of a 401 comes from the framework. With no token it is the bare word
+`Bearer`, and for a refused token it starts with `Bearer error="invalid_token"`. For a refused token
+its description can repeat values from that token and hold times. The bodies in the tests repeat
+neither the wrong audience nor the wrong issuer of a refused token, and no test looks for times in a
+body.
+
+The 403 has no `WWW-Authenticate` header, so a client is not told which scope is missing.
+
+### The token and the scopes
+
+`AuthenticationSettings.Read` reads two settings once, at start, from the same sources as the
+connection string. A missing, empty, or blank value stops the host with a fixed message that names
+the setting.
+
+| Key | Environment variable | What it is |
+|---|---|---|
+| `Authentication:Authority` | `Authentication__Authority` | The address of the identity provider |
+| `Authentication:Audience` | `Authentication__Audience` | The audience that a token has to name |
+
+No identity provider is part of the repository yet, and no file holds a value for the two settings.
+A run by hand starts only with both set, and until a provider is added nothing in the repository
+issues a token that the API accepts.
+
+`SecurityRegistration.AddApiSecurity` makes JWT bearer the default scheme. The handler takes the
+issuer name and the signing keys from the provider's metadata document. It checks the issuer, the
+audience, the lifetime, and the signature with the framework's defaults. The metadata document may
+come over plain HTTP in Development only.
+
+The lifetime of a token is checked on the token library's clock, not on the API's `TimeProvider`.
+
+After the token, the policy of the route is checked. A policy is named after its scope and holds one
+`ScopeRequirement`. `ScopeAuthorizationHandler` passes the values of the claims named `scope` to
+`ScopeSet.Contains`, which splits each value at the space and looks for an entry that equals the
+scope, letter case included. It works the same for one claim and for several. A token with two
+scopes in its `scope` claim arrived as one claim with the whole text, observed on 2027-01-01 with
+`Microsoft.AspNetCore.App` 10.0.16.
+
+No job has an owner yet, so a valid token with `jobs.read` reads every job.
 
 ### The server
 
@@ -140,13 +192,25 @@ describes. A missing, empty, or blank value stops the host with this message, wh
 | A failure carries a fixed sentence, never the stored error text | Stored error text can come from a model or a tool, and must not reach a client. | The client learns the kind and the reason, not the details. |
 | The 202 links to the job by route name | The `Location` header follows the route, not a written path. | The route name is a constant that both sides use. |
 | The artifacts route answers an empty list now | A client can code against the route before artifacts exist. | The list is always empty until a later phase decides the shape of an artifact. |
-| No package reference | Everything comes from the Web SDK and the two project references. A Data.Tests test pins it, so the design package cannot slip in. | A package for the API needs that test changed too. |
+| The authority and the audience are required settings with no default | They decide whose tokens count, so a host without one stops at start and names it. | A run by hand needs two more values. |
+| The bearer options get four values, and every other option keeps its default | The checks of the token are the framework's own, and there is no switch here that could turn one off by mistake. | The issuer and the keys come only from the metadata document, so a provider without one does not fit. |
+| Plain HTTP for the metadata document in Development only, by the environment of the running host | A provider on the developer's own machine can run without a certificate, and Production keeps the default. | The two environments differ in one security option, and a test pins both values. |
+| A fallback policy asks for a valid token wherever no route names a policy | A route that is added without a policy is closed and not open. | With no token an unknown path answers 401 and not 404. |
+| The scope check is a pure function that compares whole entries | Every near miss, such as `jobs.readx` or another letter case, is a test without a request. | A scope has to be granted in exactly the written form. |
+| No code here writes the 401, the 403, or their headers | The bearer handler and the status code pages write them, like the API's other error bodies. | The 403 does not name the missing scope, and the description in the header of a 401 is the framework's wording. |
+| Two package references, and a Data.Tests test that names both | The first brings the bearer handler. The second only raises a version (see Dependencies). The test keeps the design package out. | Another package for the API needs that test changed too. |
 
 ## Dependencies
 
+- Side of the reference rule: host, as its row in
+  [ReferenceTable](../../tests/PromptToPixels.Solution.Tests/References/ReferenceTable.cs) gives it.
+  Only `Program.cs` names the Data namespace in code.
 - Project references: `PromptToPixels.Data`, for `AddJobStore` and the job repository, and
   `PromptToPixels.Domain`, for the job, the repository port, and the request rules.
-- NuGet packages: none.
+- `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.15, the handler that validates a token.
+- `Microsoft.Bcl.Cryptography` 10.0.16. No code here uses it. Without this reference it was restored
+  as a transitive package at 10.0.2, and NuGet warned of a known high severity vulnerability in that
+  version (NU1903, [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)).
 - The Web SDK, `Microsoft.NET.Sdk.Web`.
 - `<UserSecretsId>prompttopixels-dev</UserSecretsId>`. The id is not a secret.
 - Targets `net10.0` with nullable reference types and implicit usings on. The SDK is pinned in
@@ -162,13 +226,16 @@ dotnet test --filter-not-trait "Category=Benchmark"
 ```
 
 The tests start the API inside the test process, in memory and on Kestrel, and never need it
-running. The user starts it by hand with `dotnet run --project src/PromptToPixels.Api`. Toolchain
-rules are in [CLAUDE.md](../../CLAUDE.md).
+running. The user starts it by hand with `dotnet run --project src/PromptToPixels.Api`, which needs
+the connection string and both authentication settings. Toolchain rules are in
+[CLAUDE.md](../../CLAUDE.md).
 
 ## Not built yet
 
 Nothing in this list exists today.
 
-- Sign-in, HTTPS redirection, OpenAPI, a health route, and CORS.
+- An identity provider that issues the tokens.
+- An owner for a job, and a check that a caller reads only their own jobs.
+- HTTPS redirection, OpenAPI, a health route, and CORS.
 - The artifacts of a job. The artifacts route is a stub, and the shape of an artifact comes in a
   later phase.

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
 using PromptToPixels.Api.Requests;
+using PromptToPixels.Api.Security;
 using PromptToPixels.Api.Seeds;
 using PromptToPixels.Domain.Jobs;
 using PromptToPixels.Domain.Requests;
@@ -31,12 +32,13 @@ public static class JobEndpoints
     {
         RouteGroupBuilder jobs = endpoints.MapGroup("/jobs");
 
-        jobs.MapPost("/", CreateJobAsync);
+        // Each route names the policy of the scope it needs, which is checked before its handler runs.
+        jobs.MapPost("/", CreateJobAsync).RequireAuthorization(ApiScopes.JobsWrite);
 
         // No route constraint on the id: a constraint that fails gives 404, and an id that is not a GUID is a bad
         // request, so the parameter's own parsing answers it with 400.
-        jobs.MapGet("/{id}", GetJobAsync).WithName(GetJobRouteName);
-        jobs.MapGet("/{id}/artifacts", GetJobArtifactsAsync);
+        jobs.MapGet("/{id}", GetJobAsync).WithName(GetJobRouteName).RequireAuthorization(ApiScopes.JobsRead);
+        jobs.MapGet("/{id}/artifacts", GetJobArtifactsAsync).RequireAuthorization(ApiScopes.JobsRead);
 
         return endpoints;
     }

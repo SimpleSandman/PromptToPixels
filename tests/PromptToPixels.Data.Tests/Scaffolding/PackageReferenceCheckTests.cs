@@ -9,7 +9,7 @@ namespace PromptToPixels.Data.Tests.Scaffolding;
 /// <summary>
 /// Tests PackageReferenceCheck on literal project XML, and uses it to check the three project files that reference EF
 /// Core's design package: Data privately, SchemaTool and Data.Tests plainly. Also checks that the Api project file
-/// references no package at all.
+/// references exactly two packages, and the design package is neither of them.
 /// </summary>
 /// <remarks>
 /// Interview angle: pinning a build decision with a test. Data's reference to the design package is private, so the
@@ -102,20 +102,26 @@ public class PackageReferenceCheckTests
             projectFile + " does not reference " + DesignPackage + ".");
     }
 
-    // Proves the Api project file, read in place, holds no PackageReference element at all, so it references no design
-    // package either: Data's private reference does not flow to it, and it brings none of its own.
+    // Proves the Api project file, read in place, holds exactly two PackageReference elements, in this order: the JWT bearer
+    // handler, and the package that the handler's reference alone would restore in a version with a known vulnerability.
+    // Neither has a Version attribute, because Directory.Packages.props sets the versions. So the project references no
+    // design package either: Data's private reference does not flow to it, and it brings none of its own.
     [Fact]
-    public void ApiProjectFile_PackageReferences_AreNone()
+    public void ApiProjectFile_PackageReferences_AreJwtBearerAndCryptographyOnly()
     {
         string projectXml = File.ReadAllText(
             Path.Combine(RepositoryRoot(), "src/PromptToPixels.Api/PromptToPixels.Api.csproj"));
 
-        bool anyPackageReference = XDocument
+        XElement[] packageReferences = XDocument
             .Parse(projectXml)
             .Descendants()
-            .Any(element => string.Equals(element.Name.LocalName, "PackageReference", StringComparison.Ordinal));
+            .Where(element => string.Equals(element.Name.LocalName, "PackageReference", StringComparison.Ordinal))
+            .ToArray();
 
-        Assert.False(anyPackageReference, "The Api project file holds a PackageReference.");
+        Assert.Equal(
+            ["Microsoft.AspNetCore.Authentication.JwtBearer", "Microsoft.Bcl.Cryptography"],
+            packageReferences.Select(element => (string?)element.Attribute("Include")));
+        Assert.All(packageReferences, element => Assert.Null(element.Attribute("Version")));
         Assert.False(
             PackageReferenceCheck.HasReference(projectXml, DesignPackage),
             "The Api project file references " + DesignPackage + ".");
